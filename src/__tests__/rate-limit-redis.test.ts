@@ -38,6 +38,8 @@ beforeEach(() => {
   calls.length = 0;
   vi.resetModules();
   process.env.REDIS_URL = "redis://127.0.0.1:6379";
+  // CI birim isi bu kacisi acik calistirir; acikken `rateLimit` Redis'e hic gitmeden true doner.
+  delete process.env.E2E_DISABLE_RATE_LIMIT;
 });
 
 describe("rateLimit (Redis)", () => {
