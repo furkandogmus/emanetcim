@@ -5,6 +5,8 @@ const { mockPrisma } = vi.hoisted(() => ({ mockPrisma: { user: { updateMany: vi.
 vi.mock("@/lib/db", () => ({ default: mockPrisma }));
 
 vi.mock("@/lib/logger", () => ({ default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+const { sendPasswordRemovedNotice } = vi.hoisted(() => ({ sendPasswordRemovedNotice: vi.fn(async () => undefined) }));
+vi.mock("@/lib/mail", () => ({ sendPasswordRemovedNotice }));
 
 import { markEmailVerifiedByCode, markEmailVerifiedByLogin } from "@/services/auth/verify-email";
 
@@ -36,6 +38,25 @@ describe("markEmailVerifiedByLogin", () => {
     const res = await markEmailVerifiedByLogin("u1");
     expect(mockPrisma.user.updateMany).toHaveBeenNthCalledWith(1, dropCall);
     expect(res).toEqual({ passwordDropped: true, tokenVersion: 4 });
+  });
+
+  it("sifre silinince adresin sahibine istek diliyle haber verir", async () => {
+    mockPrisma.user.updateMany.mockReset();
+    sendPasswordRemovedNotice.mockClear();
+    mockPrisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+    mockPrisma.user.findUnique.mockResolvedValue({ tokenVersion: 2, email: "sahip@example.com", emailVerified: null });
+    await markEmailVerifiedByLogin("u1", "de");
+    expect(sendPasswordRemovedNotice).toHaveBeenCalledTimes(1);
+    expect(sendPasswordRemovedNotice).toHaveBeenCalledWith("sahip@example.com", "de");
+  });
+
+  it("sifre silinmediyse haber gitmez", async () => {
+    mockPrisma.user.updateMany.mockReset();
+    sendPasswordRemovedNotice.mockClear();
+    mockPrisma.user.updateMany.mockResolvedValue({ count: 0 });
+    mockPrisma.user.findUnique.mockResolvedValue({ email: "sahip@example.com", emailVerified: null });
+    await markEmailVerifiedByLogin("u1");
+    expect(sendPasswordRemovedNotice).not.toHaveBeenCalled();
   });
 
   it("dogrulanmis ya da sifresiz hesapta sifreye dokunmaz", async () => {

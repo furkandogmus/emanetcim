@@ -14,6 +14,7 @@ import logger from "@/lib/logger";
 import { toMobileUser } from "@/lib/mobile-dto";
 import { recordMobileLegalAcceptance } from "@/services/auth/legal-acceptance";
 import { markEmailVerifiedByLogin } from "@/services/auth/verify-email";
+import { resolveRequestLocale } from "@/lib/request-locale";
 
 const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     }
     // `email_verified === true` yukarida zorunlu: adres kanitli, hesapsiz rezervasyonlar baglanir.
     // Kanittan once konmus sifre de duser; hata girisi DUSURUR (sifre dururken token verilmez).
-    const proof = await markEmailVerifiedByLogin(user.id);
+    const proof = await markEmailVerifiedByLogin(user.id, resolveRequestLocale(req.headers.get("accept-language")));
     if (proof.passwordDropped) {
       user = { ...user, passwordHash: null, emailVerified: user.emailVerified ?? new Date(), tokenVersion: proof.tokenVersion ?? user.tokenVersion + 1 };
     }

@@ -877,13 +877,18 @@ export class ShopService implements IShopService {
           where: { id: shopId },
           data: { isActive: true, approvedAt: shop.approvedAt ?? new Date() },
         });
-        // Eski kayıtlar: esnaf e-postası doğrulanmamış olabilir; onayla birlikte “operasyonel” say.
+        // Admin'in actigi SIFRESIZ esnaf hesabi: adresi admin girdi, onayla birlikte "operasyonel" say.
+        // SIFRELI hesap buraya GIRMEZ (2026-11-29 QA): basvuru formu e-posta kaniti istemez, yani
+        // sifreyi adresin sahibi koymamis olabilir. Onay o hesabi dogrulanmis isaretlerse
+        // `markEmailVerifiedByLogin` kosulu (`emailVerified: null`) bir daha tutmaz ve baskasinin
+        // koydugu sifre gecerli kalir. O hesap baglanti ya da girisle kendi kanitini getirir.
         await tx.user.updateMany({
           where: {
             id: shop.ownerId,
             role: Role.PARTNER,
             email: { not: null },
             emailVerified: null,
+            passwordHash: null,
           },
           data: { emailVerified: new Date() },
         });

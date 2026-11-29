@@ -131,6 +131,10 @@ async function redisRateLimit(
   const replies = await redis.multi().incr(redisKey).pexpire(redisKey, windowMs, "NX").exec();
   const [incrError, count] = replies?.[0] ?? [new Error("rate_limit_multi_aborted"), null];
   if (incrError) throw incrError;
+  // `PEXPIRE ... NX` Redis 7.0 oncesinde islem aninda hata verir; yutulursa sayac
+  // SURESIZ kalir, yani bu degisikligin onlemek istedigi durumun ta kendisi.
+  const expireError = replies?.[1]?.[0];
+  if (expireError) throw expireError;
   return Number(count) <= max;
 }
 

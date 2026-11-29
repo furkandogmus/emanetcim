@@ -16,6 +16,7 @@
  */
 import prisma from "@/lib/db";
 import logger from "@/lib/logger";
+import { sendPasswordRemovedNotice } from "@/lib/mail";
 import { linkGuestBookingsToVerifiedUser } from "@/services/booking/guest-link";
 
 /**
@@ -117,21 +118,29 @@ export type LoginProofResult = {
  * Kural: `emailVerified` BOSKEN konmus sifreyi adresin sahibi koymamis olabilir.
  * Sahiplik ilk kez kanitlandiginda o sifre silinir ve `tokenVersion` artar (acik
  * web/mobil oturumlar duser). Gercek sahip sifresini "sifremi unuttum" ya da
- * profilden yeniden koyar.
+ * profilden yeniden koyar; silme ona e-postayla bildirilir.
+ *
+ * KABUL EDILEN ARTIK RISK: `verifyEmailToken` (baglantiya tiklama) sifreyi SILMEZ.
+ * Istemedigi bir "hesabinizi dogrulayin" e-postasina tiklayan kisi, hesabi acanin
+ * sifresini gecerli birakir. Baglanti, sifreyi koyan kisinin kendi kayit akisinin
+ * parcasi oldugu icin orada silmek gercek kullaniciyi her kayitta sifresiz birakirdi.
  *
  * Sifre sifirlama BUNU CAGIRMAZ: orada sifreyi kaniti getiren kisi koyuyor.
  * Tek `updateMany`: kosul ve yazma atomik, es zamanli iki giris iki kez artirmaz.
  */
-export async function markEmailVerifiedByLogin(userId: string): Promise<LoginProofResult> {
+export async function markEmailVerifiedByLogin(userId: string, locale: string = "tr"): Promise<LoginProofResult> {
   const dropped = await prisma.user.updateMany({
     where: { id: userId, emailVerified: null, passwordHash: { not: null } },
     data: { emailVerified: new Date(), passwordHash: null, tokenVersion: { increment: 1 } },
   });
   let result: LoginProofResult = { passwordDropped: false };
   if (dropped.count > 0) {
-    const fresh = await prisma.user.findUnique({ where: { id: userId }, select: { tokenVersion: true } });
+    const fresh = await prisma.user.findUnique({ where: { id: userId }, select: { tokenVersion: true, email: true } });
     result = { passwordDropped: true, tokenVersion: fresh?.tokenVersion };
     logger.warn({ userId }, "unverified_password_dropped_on_first_login_proof");
+    // Sessiz silme yok: sifreyi kendi koymus gercek sahip web'de neden giremedigini bilmeli.
+    // `sendPasswordRemovedNotice` firlatmaz ve zaman asimli; beklenir ki surec dusse de gitmis olsun.
+    if (fresh?.email) await sendPasswordRemovedNotice(fresh.email, locale);
   }
   await markEmailVerifiedByCode(userId);
   return result;

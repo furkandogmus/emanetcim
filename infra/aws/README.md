@@ -303,7 +303,8 @@ kapatmak root ile konsoldan yapılır.
 `docker-compose.env` olarak üretildi, `scripts/call-internal-job.sh` ise `.env` arıyordu.
 Bu betiği kullanan bütün cron işleri 2026-10-25 → 2026-11-23 arasında hiç istek atmadı;
 betik artık önce `docker-compose.env`'i okur (`47dbe18f`). Taşıma sonrası kontrol listesine
-"her cron işinin `/api/health/jobs`'ta taze `lastSuccessAt`'i var mı" maddesi bu yüzden girdi.
+"her cron işinin `/api/health/jobs`'ta taze `lastSuccessAt`'i var mı" maddesi bu yüzden girdi
+(ayrıntı alanları yalnız `X-Cron-Secret` başlığıyla döner; sırsız istek yalnız durumu görür).
 
 ### Geçmiş
 
@@ -336,7 +337,7 @@ bu belgenin Terraform bölümlerinde.
    yeni hesabınkiyle değiştir.
 7. **GitHub vars:** `AWS_DEPLOY_ROLE_ARN`, `AWS_DEPLOY_BUCKET`, `S3_PUBLIC_BASE_URL`.
    `S3_PUBLIC_BASE_URL` imaja gömülür; DB'deki eski medya adreslerini de çevir.
-8. **Ertesi gün:** `curl -s https://bagajpark.com/api/health/jobs | jq '.checks.scheduledJobs'`
+8. **Ertesi gün:** `curl -s -H "X-Cron-Secret: $CRON_SECRET" https://bagajpark.com/api/health/jobs | jq '.checks.scheduledJobs'`
    — her `enforced` işin taze `lastSuccessAt`'i olmalı; yedek S3'e düşmüş olmalı.
 9. Eski hesabı boşalt: workspace `destroy` (EIP önce state'ten çıkarılır), bucket'ları
    arşivle ve sil, SSM parametrelerini sil.

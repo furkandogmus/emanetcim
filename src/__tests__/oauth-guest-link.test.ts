@@ -60,7 +60,7 @@ describe("mobil Google", () => {
     verify.mockResolvedValue({ payload: { email: "ada@example.com", email_verified: true } });
     mockPrisma.user.findUnique.mockResolvedValue(user());
     expect((await google(req("google", { idToken: "t" }))).status).toBe(200);
-    expect(markProvider).toHaveBeenCalledWith("u1");
+    expect(markProvider).toHaveBeenCalledWith("u1", "tr");
   });
 
   it("kanitsiz konmus sifre dustuyse token YENI tokenVersion ile imzalanir", async () => {
@@ -90,7 +90,7 @@ describe("mobil Apple", () => {
     verify.mockResolvedValue({ payload: { sub: "s1", email: "ada@example.com", email_verified: "true" } });
     mockPrisma.account.findFirst.mockResolvedValue({ user: user() });
     expect((await apple(req("apple", { identityToken: "t" }))).status).toBe(200);
-    expect(markProvider).toHaveBeenCalledWith("u1");
+    expect(markProvider).toHaveBeenCalledWith("u1", "tr");
   });
 
   it("email_verified yoksa ya da yanlissa baglama YOK", async () => {
