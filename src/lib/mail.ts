@@ -497,6 +497,83 @@ export const sendPasswordSetNotice = async (email: string, locale: string = "tr"
   }
 };
 
+/**
+ * Kanitsiz konmus sifre ilk giris kanitinda silindiginde (`markEmailVerifiedByLogin`)
+ * adresin sahibine haber. Sessiz silme, sifreyi kendi koymus gercek kullaniciyi
+ * web'de "gecersiz bilgi" hatasiyla bas basa birakiyordu (2026-11-29 QA).
+ */
+const PASSWORD_REMOVED_COPY: Record<string, { subject: string; heading: string; text: string; footer: string }> = {
+  tr: {
+    subject: "Hesabınızdaki şifre kaldırıldı",
+    heading: "Şifreniz kaldırıldı",
+    text: "BagajPark hesabınızdaki şifre, e-posta adresiniz doğrulanmadan önce belirlenmişti. Adresinizi bu girişle doğruladığınız için güvenlik gereği o şifreyi kaldırdık ve diğer oturumları kapattık.",
+    footer: "Şifreyle giriş yapmak isterseniz \"Şifremi unuttum\" ile ya da profilinizden yeni bir şifre belirleyebilirsiniz. Kodla, Google ya da Apple ile girişiniz etkilenmez.",
+  },
+  en: {
+    subject: "The password on your account was removed",
+    heading: "Your password was removed",
+    text: "The password on your BagajPark account had been set before your e-mail address was verified. Because you have now verified the address by signing in, we removed that password and signed out other sessions as a precaution.",
+    footer: "To sign in with a password, set a new one with \"Forgot password\" or from your profile. Signing in with a code, Google or Apple is not affected.",
+  },
+  de: {
+    subject: "Das Passwort Ihres Kontos wurde entfernt",
+    heading: "Ihr Passwort wurde entfernt",
+    text: "Das Passwort Ihres BagajPark-Kontos wurde festgelegt, bevor Ihre E-Mail-Adresse bestätigt war. Da Sie die Adresse nun durch Ihre Anmeldung bestätigt haben, haben wir dieses Passwort vorsorglich entfernt und andere Sitzungen abgemeldet.",
+    footer: "Wenn Sie sich mit einem Passwort anmelden möchten, legen Sie über „Passwort vergessen“ oder in Ihrem Profil ein neues fest. Die Anmeldung per Code, Google oder Apple ist nicht betroffen.",
+  },
+  fr: {
+    subject: "Le mot de passe de votre compte a été supprimé",
+    heading: "Votre mot de passe a été supprimé",
+    text: "Le mot de passe de votre compte BagajPark avait été défini avant la vérification de votre adresse e-mail. Comme vous venez de vérifier cette adresse en vous connectant, nous avons supprimé ce mot de passe et fermé les autres sessions par précaution.",
+    footer: "Pour vous connecter avec un mot de passe, définissez-en un nouveau via « Mot de passe oublié » ou depuis votre profil. La connexion par code, Google ou Apple n'est pas affectée.",
+  },
+  ja: {
+    subject: "アカウントのパスワードが削除されました",
+    heading: "パスワードが削除されました",
+    text: "BagajParkアカウントのパスワードは、メールアドレスの確認前に設定されたものでした。今回のログインでアドレスが確認されたため、安全のためそのパスワードを削除し、他のセッションをログアウトしました。",
+    footer: "パスワードでログインする場合は、「パスワードを忘れた場合」またはプロフィールから新しいパスワードを設定してください。コード、Google、Appleでのログインには影響ありません。",
+  },
+  fa: {
+    subject: "رمز عبور حساب شما حذف شد",
+    heading: "رمز عبور شما حذف شد",
+    text: "رمز عبور حساب BagajPark شما پیش از تأیید نشانی ایمیل تعیین شده بود. چون اکنون با ورود خود نشانی را تأیید کردید، برای امنیت آن رمز را حذف کردیم و نشست‌های دیگر را بستیم.",
+    footer: "برای ورود با رمز عبور، از «فراموشی رمز عبور» یا از نمایه خود رمز تازه‌ای تعیین کنید. ورود با کد، Google یا Apple تغییری نکرده است.",
+  },
+  ru: {
+    subject: "Пароль вашего аккаунта удалён",
+    heading: "Ваш пароль удалён",
+    text: "Пароль вашего аккаунта BagajPark был установлен до подтверждения адреса электронной почты. Поскольку вы подтвердили адрес этим входом, мы в целях безопасности удалили этот пароль и завершили другие сеансы.",
+    footer: "Чтобы входить по паролю, задайте новый через «Забыли пароль?» или в профиле. Вход по коду, через Google или Apple не затронут.",
+  },
+};
+
+/** Hata FIRLATMAZ: giris akisi icinden beklenir, e-posta sorunu girisi dusurmemeli. */
+export const sendPasswordRemovedNotice = async (email: string, locale: string = "tr") => {
+  const resend = getResendClient();
+  if (!resend) {
+    logger.warn({}, "mail_password_removed_skipped_no_resend_key");
+    return;
+  }
+  const lang = locale in PASSWORD_REMOVED_COPY ? locale : "tr";
+  const c = PASSWORD_REMOVED_COPY[lang];
+  try {
+    const { error } = await withTimeout(
+      resend.emails.send({
+        from: process.env.RESEND_FROM || "BagajPark <info@bagajpark.com>",
+        to: email,
+        subject: c.subject,
+        text: `${c.heading}\n\n${c.text}\n\n${c.footer}`,
+        html: renderEmailHtml({ locale: lang, heading: c.heading, paragraphs: [c.text], footer: c.footer }),
+      }),
+      MAIL_SEND_TIMEOUT_MS,
+      "password_removed_notice_send",
+    );
+    if (error) logger.error({ error }, "password_removed_notice_error");
+  } catch (error) {
+    logger.error({ error }, "password_removed_notice_exception");
+  }
+};
+
 /** KVKK dışa aktarımı: JSON ek olarak, hesabın doğrulanmış adresine. */
 const DATA_EXPORT_COPY: Record<string, { subject: string; heading: string; text: string; note: string; footer: string }> = {
   tr: {

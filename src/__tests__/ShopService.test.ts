@@ -173,7 +173,12 @@ describe("ShopService", () => {
         where: { id: "shop-1" },
         data: { isActive: true, approvedAt: expect.any(Date) },
       });
-      expect(mockPrisma.user.updateMany).toHaveBeenCalled();
+      // Yalniz SIFRESIZ hesap onayla dogrulanir (2026-11-29 QA): sifreli hesabi onay
+      // dogrulanmis isaretlerse, kanitsiz konmus sifre ilk giris kanitinda dusmez.
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+        where: expect.objectContaining({ id: "owner-1", emailVerified: null, passwordHash: null }),
+        data: { emailVerified: expect.any(Date) },
+      });
     });
   });
 

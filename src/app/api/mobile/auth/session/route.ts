@@ -14,6 +14,7 @@ import { resolveServerSessionId } from "@/lib/analytics-server";
 import logger from "@/lib/logger";
 import { toMobileUser } from "@/lib/mobile-dto";
 import { markEmailVerifiedByLogin } from "@/services/auth/verify-email";
+import { resolveRequestLocale } from "@/lib/request-locale";
 import { recordMobileLegalAcceptance } from "@/services/auth/legal-acceptance";
 import { smsLoginEnabled } from "@/lib/sms-login";
 import { findUserByMobileIdentity, verifyMobileLoginCode } from "@/services/auth/mobile-login-code";
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
     // Her kodla giriste: dogrulanmis hesapta da hesapsiz rezervasyonlar baglanir.
     // Kanittan once konmus sifre de duser; token yeni `tokenVersion` ile imzalanir.
     if (isEmail) {
-      const proof = await markEmailVerifiedByLogin(user.id);
+      const proof = await markEmailVerifiedByLogin(user.id, resolveRequestLocale(req.headers.get("accept-language")));
       if (proof.passwordDropped) {
         user = { ...user, passwordHash: null, emailVerified: user.emailVerified ?? new Date(), tokenVersion: proof.tokenVersion ?? user.tokenVersion + 1 };
       }

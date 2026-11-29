@@ -62,6 +62,12 @@ describe("rateLimit (Redis)", () => {
     await expect(rateLimit("login:ip:203.0.113.7", 5, 60_000)).rejects.toThrow("OOM");
   });
 
+  it("sure konamadiysa (Redis 7 oncesi PEXPIRE NX) sayac suresiz kalmasin diye hata firlar", async () => {
+    execResult.value = [[null, 1], [new Error("ERR wrong number of arguments for 'pexpire' command"), null]];
+    const { rateLimit } = await import("@/lib/rate-limit");
+    await expect(rateLimit("login:ip:203.0.113.7", 5, 60_000)).rejects.toThrow("pexpire");
+  });
+
   it("iptal edilen islem de hata sayilir", async () => {
     execResult.value = null;
     const { rateLimit } = await import("@/lib/rate-limit");

@@ -5,6 +5,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import prisma from "@/lib/db";
 import { signAccessToken, signRefreshToken } from "@/lib/mobile-auth";
 import { markEmailVerifiedByLogin } from "@/services/auth/verify-email";
+import { resolveRequestLocale } from "@/lib/request-locale";
 import { rateLimit } from "@/lib/rate-limit";
 import { isBlockedSignupEmail } from "@/lib/disposable-emails";
 import { clientIp } from "@/lib/internal-api-guard";
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
     }
     // Yalnizca Apple'in dogruladigi ve BU hesabin olan e-posta: baglama icin kanit.
     if (email && user.email?.toLowerCase() === email) {
-      const proof = await markEmailVerifiedByLogin(user.id);
+      const proof = await markEmailVerifiedByLogin(user.id, resolveRequestLocale(req.headers.get("accept-language")));
       if (proof.passwordDropped) {
         user = { ...user, passwordHash: null, emailVerified: user.emailVerified ?? new Date(), tokenVersion: proof.tokenVersion ?? user.tokenVersion + 1 };
       }
