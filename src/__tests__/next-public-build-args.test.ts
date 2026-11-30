@@ -38,6 +38,10 @@ describe("NEXT_PUBLIC_* derleme argumanlari", () => {
   const dockerfile = readFileSync(join(kok, "Dockerfile"), "utf-8");
   const ci = readFileSync(join(kok, ".github/workflows/ci.yml"), "utf-8");
 
+  // Istemcide okunmasa da gomulur: build aninda on-uretilen sayfalarin canonical'i
+  // bundan cikar, eksikse localhost'a duser (2026-11-30).
+  istemci.add("NEXT_PUBLIC_BASE_URL");
+
   it.each([...istemci].filter((v) => !BILINCLI_BOS.has(v)).sort())(
     "%s Dockerfile ARG ve CI build-args'ta",
     (v) => {
