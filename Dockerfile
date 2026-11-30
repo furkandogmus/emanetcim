@@ -26,7 +26,9 @@ ENV NEXT_PUBLIC_BETA_BADGE=${NEXT_PUBLIC_BETA_BADGE}
 # degiskenlerinden gelir; `next-public-build-args` testi eksigi yakalar.
 # Build aninda on-uretilen sayfalar canonical/hreflang/og:url'i bundan alir; yoksa
 # `http://localhost:3000` pisiyordu ve her deploy sonrasi ilk istek (cogu kez
-# Googlebot) onu goruyordu (2026-11-30, 821 sitemap URL'sinin 59'u).
+# Googlebot) onu goruyordu (2026-11-30, 821 sitemap URL'sinin 59'u). Bedeli: imaj
+# prod adresine kilitlenir, calisma zamanindaki deger yok sayilir; baska ortam bu
+# imaji kullanacaksa kendi degeriyle ayri derlenmeli.
 ARG NEXT_PUBLIC_BASE_URL
 ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 ARG NEXT_PUBLIC_PLAUSIBLE_DOMAIN
