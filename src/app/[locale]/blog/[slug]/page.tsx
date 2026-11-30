@@ -5,13 +5,12 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import prisma from "@/lib/db";
 import { Link } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { getSiteBaseUrl } from "@/lib/site-urls";
 import { Clock, User, ArrowLeft } from "lucide-react";
 import BlogShareButton from "@/components/blog/BlogShareButton";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ensureDefaultBlogPosts } from "@/lib/blog-initializer";
-import { alternatesForPath } from "@/lib/seo-alternates";
+import { blogPostUrl, isBlogPostIndexable } from "@/lib/blog-seo";
 import { socialMetadata } from "@/lib/social-metadata";
 import { serializeJsonLd } from "@/lib/json-ld-script";
 import { sanitizeRichText, stripHtmlToText } from "@/lib/rich-text";
@@ -49,14 +48,15 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const post = await getBlogPostBySlug(locale, slug);
 
   if (!post) return { title: "Not Found" };
+  if (post.locale !== locale) permanentRedirect(`/${post.locale}/blog/${slug}`);
 
-  const base = getSiteBaseUrl();
   const description = post.excerpt || stripHtmlToText(post.content).substring(0, 160);
-  const canonical = `${base}/${locale}/blog/${slug}`;
+  const canonical = blogPostUrl(post.locale, slug);
   return {
     title: post.title,
     description,
-    alternates: alternatesForPath(locale, `/blog/${slug}`),
+    ...(isBlogPostIndexable(slug) ? {} : { robots: { index: false, follow: true } }),
+    alternates: { canonical },
     /*
       `images` KOSULLU veriliyor: onceki hali `post.coverImage ? [...] : []` idi,
       yani kapagi olmayan bir yazinin paylasim karti BOS dizi aliyordu ve geri
@@ -91,8 +91,9 @@ export default async function BlogDetailPage({
   if (!post) {
     notFound();
   }
+  if (post.locale !== locale) permanentRedirect(`/${post.locale}/blog/${slug}`);
 
-  const canonical = `${getSiteBaseUrl()}/${locale}/blog/${slug}`;
+  const canonical = blogPostUrl(post.locale, slug);
 
   // JSON-LD for Article SEO
   const jsonLd = {

@@ -6,6 +6,7 @@ import { INDEXED_STORAGE_CITIES } from "@/lib/storage-cities";
 import { OPERATING_SHOP_FILTER } from "@/lib/public-shop-filter";
 import { hubPath, TRANSIT_HUBS } from "@/lib/transit-hubs";
 import { indexableHubs } from "@/lib/transit-hub-shops";
+import { BLOG_LOCALES, isBlogPostIndexable } from "@/lib/blog-seo";
 
 export const dynamic = 'force-dynamic';
 
@@ -23,8 +24,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ["x-default", `${base}/${routing.defaultLocale}${path}`] as const,
     ]);
 
-  // 1. Statik Lokalize Sayfalar
-  const staticPages = buildLocalizedUrls().map(({ url, path, locale }) => {
+  // 1. Statik Lokalize Sayfalar. /blog yalniz yazi tasiyan dillerde (digerleri bos + noindex).
+  const staticPages = buildLocalizedUrls()
+    .filter(({ path, locale }) => path !== "/blog" || BLOG_LOCALES.includes(locale))
+    .map(({ url, path, locale }) => {
     const isHome = path === "";
     const homePriority = locale === routing.defaultLocale ? 1 : 0.92;
     return {
@@ -32,7 +35,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: isHome ? "daily" : "weekly",
       priority: isHome ? homePriority : path === "/search" ? 0.9 : 0.7,
-      alternates: { languages: languagesForPath(path) },
+      alternates: {
+        languages:
+          path === "/blog"
+            ? Object.fromEntries(
+                Object.entries(languagesForPath(path)).filter(
+                  ([loc]) => loc === "x-default" || BLOG_LOCALES.includes(loc),
+                ),
+              )
+            : languagesForPath(path),
+      },
     } satisfies MetadataRoute.Sitemap[number];
   });
 
@@ -116,7 +128,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, locale: true, updatedAt: true },
     });
 
-    blogEntries = blogPosts.map((post) => ({
+    // Hizmet verilmeyen ulkelerin sehir yazilari noindex; haritaya girmez (bkz. `blog-seo.ts`).
+    blogEntries = blogPosts.filter((post) => isBlogPostIndexable(post.slug)).map((post) => ({
       url: `${base}/${post.locale}/blog/${post.slug}`,
       lastModified: post.updatedAt,
       changeFrequency: "weekly",
