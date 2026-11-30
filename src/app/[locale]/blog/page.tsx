@@ -4,7 +4,7 @@ import { setRequestLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { getSiteBaseUrl } from "@/lib/site-urls";
-import { alternatesForPath } from "@/lib/seo-alternates";
+import { BLOG_LOCALES, blogIndexAlternates } from "@/lib/blog-seo";
 import { Clock, User, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { ensureDefaultBlogPosts } from "@/lib/blog-initializer";
@@ -27,7 +27,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     title,
     description,
-    alternates: alternatesForPath(locale, "/blog"),
+    // Yazi tasimayan dilin listesi bos: indekse ve hreflang'e girmez.
+    ...(BLOG_LOCALES.includes(locale) ? {} : { robots: { index: false, follow: true } }),
+    alternates: blogIndexAlternates(locale),
     ...socialMetadata({
       url: `${base}/${locale}/blog`,
       title,
