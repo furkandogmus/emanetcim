@@ -24,6 +24,11 @@ ENV NEXT_PUBLIC_BETA_BADGE=${NEXT_PUBLIC_BETA_BADGE}
 # calisma zamaninda vermek ise yaramaz (2026-09-23'e kadar Plausible, Crisp ve
 # web push bu yuzden prod'da hic calismadi). Degerler CI'da GitHub repo
 # degiskenlerinden gelir; `next-public-build-args` testi eksigi yakalar.
+# Build aninda on-uretilen sayfalar canonical/hreflang/og:url'i bundan alir; yoksa
+# `http://localhost:3000` pisiyordu ve her deploy sonrasi ilk istek (cogu kez
+# Googlebot) onu goruyordu (2026-11-30, 821 sitemap URL'sinin 59'u).
+ARG NEXT_PUBLIC_BASE_URL
+ENV NEXT_PUBLIC_BASE_URL=${NEXT_PUBLIC_BASE_URL}
 ARG NEXT_PUBLIC_PLAUSIBLE_DOMAIN
 ENV NEXT_PUBLIC_PLAUSIBLE_DOMAIN=${NEXT_PUBLIC_PLAUSIBLE_DOMAIN}
 ARG NEXT_PUBLIC_CRISP_WEBSITE_ID
