@@ -50,13 +50,16 @@ export async function GET(req: NextRequest) {
     decision.outcome === "landing" && posterShopId
       ? await bookingSourceService.resolvePosterShop(posterShopId)
       : null;
-  const target =
-    decision.outcome === "redirect"
-      ? new URL(decision.url)
-      : new URL(posterLanding ? `/${pickLocale(req)}/shop/${posterLanding}` : `/${pickLocale(req)}/app`, req.nextUrl.origin);
-  if (decision.outcome === "landing" && source !== "direct") target.searchParams.set("kaynak", source);
+  let location: string;
+  if (decision.outcome === "redirect") {
+    location = decision.url;
+  } else {
+    const path = posterLanding ? `/${pickLocale(req)}/shop/${posterLanding}` : `/${pickLocale(req)}/app`;
+    location = source !== "direct" ? `${path}?${new URLSearchParams({ kaynak: source })}` : path;
+  }
 
-  const res = NextResponse.redirect(target, 302);
+  // Goreli Location: konteynerde `req.nextUrl.origin` ic bind adresidir (https://0.0.0.0:3000).
+  const res = new NextResponse(null, { status: 302, headers: { Location: location } });
   // Karar UA'ya ve bayraga bagli: ara bellek (nginx/CDN) bir kullanicinin kararini digerine vermesin.
   res.headers.set("Cache-Control", "private, no-store");
   res.headers.set("X-Robots-Tag", "noindex");

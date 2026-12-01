@@ -108,10 +108,10 @@ describe("/app afis cerezi", () => {
   it("magaza kapaliyken gecerli dukkanin rezervasyon sayfasina iner, yoksa acilis sayfasi", async () => {
     h.prisma.shop.findUnique.mockResolvedValueOnce({ id: SHOP, isActive: true, isTest: false });
     const res = await appLink(new NextRequest(`https://bagajpark.com/app?kaynak=afis-${SHOP}`, { headers: { "user-agent": IPHONE } }));
-    expect(res.headers.get("location")).toBe(`https://bagajpark.com/tr/shop/${SHOP}?kaynak=afis-${SHOP}`);
+    expect(res.headers.get("location")).toBe(`/tr/shop/${SHOP}?kaynak=afis-${SHOP}`);
     h.prisma.shop.findUnique.mockResolvedValueOnce(null);
     const gone = await appLink(new NextRequest(`https://bagajpark.com/app?kaynak=afis-${SHOP}`, { headers: { "user-agent": IPHONE } }));
-    expect(gone.headers.get("location")).toBe(`https://bagajpark.com/tr/app?kaynak=afis-${SHOP}`);
+    expect(gone.headers.get("location")).toBe(`/tr/app?kaynak=afis-${SHOP}`);
   });
 
   it("baska kaynakta ve botta cerez yok", async () => {

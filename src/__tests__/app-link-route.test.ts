@@ -42,9 +42,15 @@ describe("GET /app", () => {
     mockFlags.mockResolvedValue({ iosAppStoreLive: false, androidPlayLive: false });
     const res = await GET(req("?kaynak=afis-shop00000001", IPHONE));
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("https://bagajpark.com/tr/app?kaynak=afis-shop00000001");
+    expect(res.headers.get("location")).toBe("/tr/app?kaynak=afis-shop00000001");
     expect(res.headers.get("cache-control")).toContain("no-store");
     expect(mockRecord).toHaveBeenCalledWith({ source: "afis-shop00000001", platform: "ios", outcome: "landing" });
+  });
+
+  it("konteynerin ic adresinden gelen istek de goreli Location alir (0.0.0.0 sizmaz)", async () => {
+    mockFlags.mockResolvedValue({ iosAppStoreLive: false, androidPlayLive: true });
+    const res = await GET(new NextRequest("https://0.0.0.0:3000/app?kaynak=web-home", { headers: { "user-agent": IPHONE } }));
+    expect(res.headers.get("location")).toBe("/tr/app?kaynak=web-home");
   });
 
   it("iOS yayinda: iPhone App Store'a", async () => {
@@ -57,7 +63,7 @@ describe("GET /app", () => {
   it("Play yayinda degilken Android acilis sayfasina, yayindayken Play'e", async () => {
     mockFlags.mockResolvedValue({ iosAppStoreLive: true, androidPlayLive: false });
     let res = await GET(req("?utm_source=instagram", ANDROID));
-    expect(res.headers.get("location")).toBe("https://bagajpark.com/tr/app?kaynak=instagram");
+    expect(res.headers.get("location")).toBe("/tr/app?kaynak=instagram");
 
     mockFlags.mockResolvedValue({ iosAppStoreLive: true, androidPlayLive: true });
     res = await GET(req("?utm_source=instagram", ANDROID));
@@ -68,9 +74,9 @@ describe("GET /app", () => {
   it("dili cerezden, yoksa Accept-Language'dan secer", async () => {
     mockFlags.mockResolvedValue({ iosAppStoreLive: false, androidPlayLive: false });
     let res = await GET(req("", "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0", { "accept-language": "de-DE,de;q=0.9" }));
-    expect(res.headers.get("location")).toBe("https://bagajpark.com/de/app");
+    expect(res.headers.get("location")).toBe("/de/app");
     res = await GET(req("", "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0", { cookie: "NEXT_LOCALE=en" }));
-    expect(res.headers.get("location")).toBe("https://bagajpark.com/en/app");
+    expect(res.headers.get("location")).toBe("/en/app");
   });
 
   it("bot: yanit verir ama kaydetmez", async () => {
