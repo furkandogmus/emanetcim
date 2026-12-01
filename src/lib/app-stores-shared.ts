@@ -112,17 +112,30 @@ export type AppLinkDecision =
   | { outcome: "redirect"; url: string }
   | { outcome: "landing" };
 
-/** `/app` karari: platformun magazasi yayindaysa oraya, degilse acilis sayfasina. */
-export function decideAppLink(platform: AppPlatform, flags: AppStoreFlags): AppLinkDecision {
+export type AppStoreTarget = "ios" | "android";
+
+/** `magaza=` parametresi: rozet hangi magazaya aitse o; baska deger yok sayilir. */
+export function parseAppStoreTarget(raw: string | null): AppStoreTarget | null {
+  return raw === "ios" || raw === "android" ? raw : null;
+}
+
+/**
+ * `/app` karari: tiklanan rozetin magazasi (`store`) yayindaysa dogrudan oraya; yoksa
+ * cihazin magazasi yayindaysa oraya; degilse acilis sayfasina. Rozet secimi cihazi
+ * ezer: masaustunde Google Play rozetine basan Play sayfasina gitmek ister.
+ */
+export function decideAppLink(platform: AppPlatform, flags: AppStoreFlags, store: AppStoreTarget | null = null): AppLinkDecision {
+  if (store === "ios" && flags.iosAppStoreLive) return { outcome: "redirect", url: IOS_APP_STORE_URL };
+  if (store === "android" && flags.androidPlayLive) return { outcome: "redirect", url: ANDROID_PLAY_URL };
   if (platform === "ios" && flags.iosAppStoreLive) return { outcome: "redirect", url: IOS_APP_STORE_URL };
   if (platform === "android" && flags.androidPlayLive) return { outcome: "redirect", url: ANDROID_PLAY_URL };
   return { outcome: "landing" };
 }
 
 /** Kaynak etiketli `/app` bagi (kok adres verilmezse uretim adresi). */
-export function appLinkHref(source: string, base?: string): string {
+export function appLinkHref(source: string, base?: string, store?: AppStoreTarget): string {
   const root = base ? `${base.replace(/\/$/, "")}/app` : APP_DOWNLOAD_URL;
-  return `${root}?kaynak=${encodeURIComponent(source)}`;
+  return `${root}?kaynak=${encodeURIComponent(source)}${store ? `&magaza=${store}` : ""}`;
 }
 
 /**

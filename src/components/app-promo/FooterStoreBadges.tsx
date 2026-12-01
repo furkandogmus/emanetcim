@@ -31,8 +31,8 @@ export default function FooterStoreBadges() {
       <p className="mb-3 text-xs id-eyebrow text-gray-900">{t("footerTitle")}</p>
       <StoreBadges
         flags={flags}
-        iosHref="/app?kaynak=web-footer"
-        androidHref="/app?kaynak=web-footer"
+        iosHref="/app?kaynak=web-footer&magaza=ios"
+        androidHref="/app?kaynak=web-footer&magaza=android"
         labels={{ appStore: t("appStoreAlt"), googlePlay: t("googlePlayAlt") }}
       />
     </div>
