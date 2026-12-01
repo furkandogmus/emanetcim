@@ -13,30 +13,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 /** @type {{id: string, paket: string, neden: string, gozdenGecir: string}[]} */
-const ISTISNALAR = [
-  {
-    id: "GHSA-ggr8-5vv4-36mx",
-    paket: "deepmerge-ts",
-    neden:
-      "prisma CLI -> @prisma/config -> deepmerge-ts. Ozyineli nesne grafigi " +
-      "birlestirirken yigin tuketimi (DoS). Birlestirilen sey bizim yazdigimiz " +
-      "prisma.config.ts; saldirgan girdisi DEGIL. Uygulama kodu bu zincire hic " +
-      "girmiyor: `@prisma/config`i yalnizca `prisma` paketi istiyor ve `prisma` " +
-      "yalnizca CLI olarak (entrypoint'te `migrate deploy`) kosuyor -- " +
-      "`@prisma/client` calisma aninda onu YUKLEMIYOR. Tek duzeltmesi " +
-      "prisma 7.7 -> 6.12 majör düşürme.\n" +
-      "DUZELTME (2026-08-31): bu gerekce eskiden 'devDependency' diyordu ve bu " +
-      "YANLISTI. `package.json` onu devDependencies'te tutuyor ama `@prisma/" +
-      "client` (PROD bagimliligi) onu peerDependency olarak istiyor; npm 7+ " +
-      "peer'leri kuruyor ve ebeveyn prod oldugu icin lockfile'da dev=false " +
-      "isaretliyor -- `npm audit --omit=dev`in bu acigi yine gormesinin sebebi " +
-      "tam olarak bu. Ustelik Dockerfile calisma imajina TAM node_modules'i " +
-      "kopyaliyor (satir 41, bilerek: entrypoint prisma CLI'a ihtiyac duyuyor), " +
-      "yani paket uretim imajinda GERCEKTEN bulunuyor. Karar degismiyor; " +
-      "degisen, kararin dayandigi olgu.",
-    gozdenGecir: "2026-11-30",
-  },
-];
+const ISTISNALAR = [];
 
 const KIRAN = new Set(["high", "critical"]);
 
