@@ -24,7 +24,7 @@ import AmbientBackdrop from "@/components/common/AmbientBackdrop";
 import { socialMetadata } from "@/lib/social-metadata";
 import { serializeJsonLd } from "@/lib/json-ld-script";
 import StoreBadges from "@/components/app-promo/StoreBadges";
-import { getAppStoreFlags } from "@/lib/app-stores";
+import { anyStoreLive, getAppStoreFlags } from "@/lib/app-stores";
 
 export const revalidate = 120;
 
@@ -561,7 +561,7 @@ export default async function GuestPage({ params }: { params: Promise<{ locale: 
             {/* `text-gray-400` koyu (bg-gray-900) kartlarda okunur kalmıyor
                 (bkz. globals.css --color-gray-400 yorumu) — bu kart için
                 `text-gray-300` kullanılıyor (kimlik nötrü, koyu zeminde ~11:1). */}
-            <p className="text-gray-300 text-sm mt-1">{t('appBannerBody')}</p>
+            <p className="text-gray-300 text-sm mt-1">{t(anyStoreLive(storeFlags) ? 'appBannerBodyLive' : 'appBannerBody')}</p>
             {/* Yalnizca yayindaki magazalar; ikisi de kapaliyken hicbir sey cizilmez. */}
             <StoreBadges
               flags={storeFlags}

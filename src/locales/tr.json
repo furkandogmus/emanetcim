@@ -702,6 +702,7 @@
     "trustVerificationBadge": "Doğrulanmış Yorumlar",
     "appBannerTitle": "BagajPark mobilde!",
     "appBannerBody": "Uygulamamız çok yakında iOS ve Android'de. Şimdilik web'den kullanmaya devam et.",
+    "appBannerBodyLive": "Uygulamayı indir; rezervasyonun ve QR biletin hep cebinde olsun.",
     "appBannerCta": "Web'de Keşfet",
     "cancellationTierFullSimple": "Valizinizi bırakana kadar ücretsiz iptal, tam iade.",
     "manageBookingTitle": "Rezervasyon Yönetimi",
