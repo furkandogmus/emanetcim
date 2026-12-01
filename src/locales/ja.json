@@ -690,6 +690,7 @@
     "trustVerificationBadge": "検証済みレビュー",
     "appBannerTitle": "BagajParkがモバイルに登場！",
     "appBannerBody": "アプリはまもなくiOSとAndroidに登場します。それまではウェブ版をご利用ください。",
+    "appBannerBodyLive": "アプリをダウンロードして、予約とQRチケットをいつでも手元に。",
     "appBannerCta": "ウェブで見る",
     "homeFaq1Q": "荷物預かりの予約にはどのくらい時間がかかりますか？",
     "homeFaq1A": "日付と荷物の個数を選択すれば、通常は数分で予約を完了できます。",
