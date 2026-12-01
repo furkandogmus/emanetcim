@@ -73,14 +73,13 @@ async function bookingEmailAppBadges(
   copy: { appRow: string; appStoreAlt: string; playAlt: string },
 ): Promise<EmailAppBadges | undefined> {
   const flags = await getAppStoreFlags();
-  const href = appLinkHref("email-onay", domain);
   const root = domain.replace(/\/$/, "");
   const badges: EmailAppBadges["badges"] = [];
   if (flags.iosAppStoreLive) {
-    badges.push({ href, src: `${root}${APP_STORE_BADGE.png}`, alt: copy.appStoreAlt, width: 151, height: 40 });
+    badges.push({ href: appLinkHref("email-onay", domain, "ios"), src: `${root}${APP_STORE_BADGE.png}`, alt: copy.appStoreAlt, width: 151, height: 40 });
   }
   if (flags.androidPlayLive) {
-    badges.push({ href, src: `${root}${GOOGLE_PLAY_BADGE.png}`, alt: copy.playAlt, width: 150, height: 58 });
+    badges.push({ href: appLinkHref("email-onay", domain, "android"), src: `${root}${GOOGLE_PLAY_BADGE.png}`, alt: copy.playAlt, width: 150, height: 58 });
   }
   return badges.length > 0 ? { label: copy.appRow, badges } : undefined;
 }

@@ -53,6 +53,13 @@ describe("GET /app", () => {
     expect(res.headers.get("location")).toBe("/tr/app?kaynak=web-home");
   });
 
+  it("rozet tiklamasi (magaza=android) masaustunde de tek adimda Play'e", async () => {
+    mockFlags.mockResolvedValue({ iosAppStoreLive: false, androidPlayLive: true });
+    const res = await GET(req("?kaynak=web-home&magaza=android", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15"));
+    expect(res.headers.get("location")).toBe("https://play.google.com/store/apps/details?id=com.bagajpark");
+    expect(mockRecord).toHaveBeenCalledWith({ source: "web-home", platform: "other", outcome: "redirect" });
+  });
+
   it("iOS yayinda: iPhone App Store'a", async () => {
     mockFlags.mockResolvedValue({ iosAppStoreLive: true, androidPlayLive: false });
     const res = await GET(req("?kaynak=web-home", IPHONE));

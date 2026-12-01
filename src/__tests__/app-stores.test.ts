@@ -10,6 +10,7 @@ import {
   IOS_APP_STORE_URL,
   appLinkHref,
   decideAppLink,
+  parseAppStoreTarget,
   detectAppPlatform,
   getAppStoreFlags,
   invalidateAppStoreFlagsCache,
@@ -95,9 +96,19 @@ describe("/app karari", () => {
     expect(decideAppLink("other", BOTH)).toEqual({ outcome: "landing" });
   });
 
+  it("rozetin magazasi cihazi ezer: masaustunde Play rozeti Play'e, kapali magaza yok sayilir", () => {
+    const ANDROID_ONLY = { iosAppStoreLive: false, androidPlayLive: true };
+    expect(decideAppLink("other", ANDROID_ONLY, "android")).toEqual({ outcome: "redirect", url: ANDROID_PLAY_URL });
+    expect(decideAppLink("ios", ANDROID_ONLY, "android")).toEqual({ outcome: "redirect", url: ANDROID_PLAY_URL });
+    expect(decideAppLink("other", ANDROID_ONLY, "ios")).toEqual({ outcome: "landing" });
+    expect(parseAppStoreTarget("android")).toBe("android");
+    expect(parseAppStoreTarget("windows")).toBeNull();
+  });
+
   it("basili bag uretim adresine gider", () => {
     expect(appLinkHref("afis-abc")).toBe("https://bagajpark.com/app?kaynak=afis-abc");
     expect(appLinkHref("email-onay", "http://localhost:3001/")).toBe("http://localhost:3001/app?kaynak=email-onay");
+    expect(appLinkHref("email-onay", "https://bagajpark.com", "android")).toBe("https://bagajpark.com/app?kaynak=email-onay&magaza=android");
   });
 });
 

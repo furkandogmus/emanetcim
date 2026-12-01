@@ -565,8 +565,8 @@ export default async function GuestPage({ params }: { params: Promise<{ locale: 
             {/* Yalnizca yayindaki magazalar; ikisi de kapaliyken hicbir sey cizilmez. */}
             <StoreBadges
               flags={storeFlags}
-              iosHref="/app?kaynak=web-home"
-              androidHref="/app?kaynak=web-home"
+              iosHref="/app?kaynak=web-home&magaza=ios"
+              androidHref="/app?kaynak=web-home&magaza=android"
               labels={{ appStore: tApp("appStoreAlt"), googlePlay: tApp("googlePlayAlt") }}
               className="mt-4 justify-center md:justify-start"
             />

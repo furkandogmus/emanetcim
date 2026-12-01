@@ -5,6 +5,7 @@ import { isRateLimited } from "@/lib/internal-api-guard";
 import { resolveRequestLocale } from "@/lib/request-locale";
 import {
   decideAppLink,
+  parseAppStoreTarget,
   detectAppPlatform,
   getAppStoreFlags,
   isBotUserAgent,
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const source = normalizeAppLinkSource(sp.get("kaynak"), sp.get("utm_source"));
 
-  const decision = decideAppLink(platform, await getAppStoreFlags());
+  const decision = decideAppLink(platform, await getAppStoreFlags(), parseAppStoreTarget(sp.get("magaza")));
 
   if (!isBotUserAgent(ua) && !(await isRateLimited(req, "app-link", 20, 60_000).catch(() => true))) {
     await recordAppLinkHit({ source, platform, outcome: decision.outcome });
