@@ -3322,5 +3322,12 @@
       "unsupported_type": "Этот файл не является фото в формате JPEG.",
       "dimensions_too_large": "Слишком высокое разрешение фото."
     }
+  },
+  "AppOpenBanner": {
+    "title": "Приложение BagajPark",
+    "body": "Бронь и QR-билет всегда под рукой",
+    "bodyDiscount": "В приложении на {pct}% дешевле",
+    "open": "Открыть в приложении",
+    "continueWeb": "Продолжить на сайте"
   }
 }

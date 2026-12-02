@@ -3323,5 +3323,12 @@
       "unsupported_type": "This file isn't a JPEG photo.",
       "dimensions_too_large": "The photo's resolution is too high."
     }
+  },
+  "AppOpenBanner": {
+    "title": "BagajPark app",
+    "body": "Your booking and QR ticket, always in your pocket",
+    "bodyDiscount": "{pct}% cheaper in the app",
+    "open": "Open in app",
+    "continueWeb": "Continue on web"
   }
 }

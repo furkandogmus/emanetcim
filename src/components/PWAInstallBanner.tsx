@@ -13,6 +13,8 @@ import {
   isInstallEligible,
   isIosDevice,
 } from "@/lib/pwa-install";
+import { nativeAppAvailable } from "@/lib/app-stores-shared";
+import { useAppStoreInfo } from "@/lib/hooks/useAppStoreInfo";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -32,6 +34,7 @@ export default function PWAInstallBanner() {
   const [eligible, setEligible] = useState(false);
   const [justBooked, setJustBooked] = useState(false);
   const [dismissed, setDismissed] = useState(true);
+  const stores = useAppStoreInfo();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -76,6 +79,8 @@ export default function PWAInstallBanner() {
 
   // Erken return'ler hook'lardan SONRA — [[react-hooks/rules-of-hooks]].
   if (isStandalone || dismissed || !eligible) return null;
+  // Magazada gercek uygulama varken PWA kurdurmak ziyaretciyi yanlis kapiya yollar; o is `AppOpenBanner`in.
+  if (!stores.loaded || nativeAppAvailable(navigator.userAgent, stores)) return null;
   if (!deferred && !ios) return null;
 
   const body = ios
