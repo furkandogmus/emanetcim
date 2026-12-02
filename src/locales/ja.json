@@ -3165,5 +3165,12 @@
       "unsupported_type": "このファイルはJPEG写真ではありません。",
       "dimensions_too_large": "写真の解像度が高すぎます。"
     }
+  },
+  "AppOpenBanner": {
+    "title": "BagajPark アプリ",
+    "body": "予約と QR チケットをいつでも手元に",
+    "bodyDiscount": "アプリなら {pct}% お得",
+    "open": "アプリで開く",
+    "continueWeb": "サイトで続ける"
   }
 }

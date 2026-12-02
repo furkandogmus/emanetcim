@@ -3165,5 +3165,12 @@
       "unsupported_type": "این فایل عکس JPEG نیست.",
       "dimensions_too_large": "وضوح عکس بیش از حد بالاست."
     }
+  },
+  "AppOpenBanner": {
+    "title": "اپلیکیشن BagajPark",
+    "body": "رزرو و بلیت QR همیشه همراه شماست",
+    "bodyDiscount": "در اپلیکیشن {pct}٪ ارزان‌تر",
+    "open": "باز کردن در اپلیکیشن",
+    "continueWeb": "ادامه در سایت"
   }
 }

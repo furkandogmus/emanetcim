@@ -16,6 +16,7 @@ import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import MobileNav from "@/components/layout/MobileNav";
 import CookieConsent from "@/components/CookieConsent";
+import AppOpenBanner from "@/components/app-promo/AppOpenBanner";
 import ConsentAwareAnalytics from "@/components/ConsentAwareAnalytics";
 import AnalyticsPageView from "@/components/AnalyticsPageView";
 import CrispChat from "@/components/CrispChat";
@@ -357,6 +358,7 @@ export default async function RootLayout({
             </main>
             <Footer />
             <PWAInstallBanner />
+            <AppOpenBanner />
             <ReferralCapture />
             <MobileNav />
             <CookieConsent />

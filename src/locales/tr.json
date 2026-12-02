@@ -3310,5 +3310,12 @@
       "unsupported_type": "Bu dosya bir JPEG fotoğraf değil.",
       "dimensions_too_large": "Fotoğrafın çözünürlüğü çok yüksek."
     }
+  },
+  "AppOpenBanner": {
+    "title": "BagajPark uygulaması",
+    "body": "Rezervasyonun ve QR biletin hep cebinde",
+    "bodyDiscount": "Uygulamada %{pct} daha ucuz",
+    "open": "Uygulamada aç",
+    "continueWeb": "Siteden devam et"
   }
 }

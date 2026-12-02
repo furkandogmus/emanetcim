@@ -149,3 +149,40 @@ export function smartAppBannerMetadata(
   if (!flags.iosAppStoreLive) return {};
   return { itunes: appArgument ? { appId: IOS_APP_STORE_ID, appArgument } : { appId: IOS_APP_STORE_ID } };
 }
+
+/** Mobil tarayici bandi kapatilinca bu kadar sure gosterilmez. */
+export const APP_OPEN_BANNER_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+export const APP_OPEN_BANNER_STORAGE_KEY = "bp_app_banner_closed_at";
+
+// iOS'ta Safari kendi akilli bandini (`apple-itunes-app`) cizer; bu tarayicilar cizmez.
+const IOS_NON_SAFARI = /CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV|GSA\/|Line\//i;
+// Odeme ve giris yarida kesilmez; `/app` acilis sayfasi zaten uygulamayi anlatiyor.
+const APP_OPEN_BANNER_HIDDEN_PATHS = /\/(checkout|login|register|auth|app)(\/|$)/;
+
+/**
+ * Mobil tarayicida "uygulamada ac / siteden devam et" bandi hangi magazayi gostersin;
+ * gostermeyecekse `null`. iOS Safari'de App Store yayindayken `null`: orada Safari'nin
+ * kendi bandi var, ikisi ust uste binerdi.
+ */
+export function appOpenBannerTarget(input: {
+  userAgent: string;
+  flags: AppStoreFlags;
+  pathname: string;
+  closedAt: number | null;
+  now: number;
+  standalone: boolean;
+}): AppStoreTarget | null {
+  if (input.standalone || isBotUserAgent(input.userAgent)) return null;
+  if (APP_OPEN_BANNER_HIDDEN_PATHS.test(input.pathname)) return null;
+  if (input.closedAt !== null && input.now - input.closedAt < APP_OPEN_BANNER_SNOOZE_MS) return null;
+  const platform = detectAppPlatform(input.userAgent);
+  if (platform === "android" && input.flags.androidPlayLive) return "android";
+  if (platform === "ios" && input.flags.iosAppStoreLive && IOS_NON_SAFARI.test(input.userAgent)) return "ios";
+  return null;
+}
+
+/** Cihazin kendi magazasi yayindaysa PWA "ana ekrana ekle" daveti gosterilmez: gercek uygulama var. */
+export function nativeAppAvailable(userAgent: string, flags: AppStoreFlags): boolean {
+  const platform = detectAppPlatform(userAgent);
+  return (platform === "android" && flags.androidPlayLive) || (platform === "ios" && flags.iosAppStoreLive);
+}
