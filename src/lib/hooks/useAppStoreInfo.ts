@@ -12,7 +12,11 @@ let pending: Promise<AppStoreInfo> | null = null;
 
 function load(): Promise<AppStoreInfo> {
   pending ??= fetch("/api/app-stores")
-    .then((r) => (r.ok ? r.json() : {}))
+    .then((r) => {
+      // 5xx de "hata" sayilir: yoksa deploy aninda gelen 502 butun ziyaret boyunca onbellekte kalirdi.
+      if (!r.ok) throw new Error(`app-stores ${r.status}`);
+      return r.json();
+    })
     .then((j: Partial<AppStoreInfo>) => ({
       iosAppStoreLive: j.iosAppStoreLive === true,
       androidPlayLive: j.androidPlayLive === true,

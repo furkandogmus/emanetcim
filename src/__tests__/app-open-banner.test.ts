@@ -27,7 +27,6 @@ function target(over: Partial<Parameters<typeof appOpenBannerTarget>[0]> = {}) {
 describe("appOpenBannerTarget", () => {
   it("Android + Play yayinda: android", () => {
     expect(target()).toBe("android");
-    expect(target({ pathname: "/tr/shop/abc" })).toBe("android");
   });
 
   it("magaza kapaliyken, masaustunde ve botta cikmaz", () => {
@@ -43,7 +42,7 @@ describe("appOpenBannerTarget", () => {
   });
 
   it("odeme, giris ve /app sayfasinda cikmaz", () => {
-    for (const p of ["/tr/checkout/x", "/en/login", "/tr/register", "/tr/auth/verify", "/tr/app"]) {
+    for (const p of ["/tr/checkout/x", "/en/login", "/tr/register", "/tr/auth/verify", "/tr/app", "/tr/shop/abc"]) {
       expect(target({ pathname: p })).toBeNull();
     }
     expect(target({ pathname: "/tr/application-help" })).toBe("android");
