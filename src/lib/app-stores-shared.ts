@@ -156,8 +156,9 @@ export const APP_OPEN_BANNER_STORAGE_KEY = "bp_app_banner_closed_at";
 
 // iOS'ta Safari kendi akilli bandini (`apple-itunes-app`) cizer; bu tarayicilar cizmez.
 const IOS_NON_SAFARI = /CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV|GSA\/|Line\//i;
-// Odeme ve giris yarida kesilmez; `/app` acilis sayfasi zaten uygulamayi anlatiyor.
-const APP_OPEN_BANNER_HIDDEN_PATHS = /\/(checkout|login|register|auth|app)(\/|$)/;
+// Odeme ve giris yarida kesilmez; `/app` acilis sayfasi zaten uygulamayi anlatiyor. Dukkan
+// sayfasinin sabit "Rezerve et" cubugu ayni yukseklikte: bant onu orterdi (orada AppDiscountHint var).
+const APP_OPEN_BANNER_HIDDEN_PATHS = /\/(checkout|login|register|auth|app|shop)(\/|$)/;
 
 /**
  * Mobil tarayicida "uygulamada ac / siteden devam et" bandi hangi magazayi gostersin;

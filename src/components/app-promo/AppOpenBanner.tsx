@@ -33,7 +33,8 @@ function writeClosedAt(): void {
  * Telefonda siteye gelen ziyaretciye "uygulamada ac / siteden devam et" karti.
  * Kim, nerede: `appOpenBannerTarget`. Ustte degil altta: yukleme sonrasi ustte acilan
  * serit sayfayi asagi iterdi (CLS); alt gezinme cubugunun ustundeki PWA davetinin
- * yerini alir, PWA daveti magaza yayindayken zaten cikmaz.
+ * yerini alir, PWA daveti magaza yayindayken zaten cikmaz. 9.5rem: sagdaki Crisp sohbet
+ * dugmesi (5.5rem + 3.5rem) ortulmesin.
  */
 export default function AppOpenBanner() {
   const t = useTranslations("AppOpenBanner");
@@ -66,7 +67,7 @@ export default function AppOpenBanner() {
 
   return (
     <div
-      className="fixed inset-x-3 z-[46] bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--consent-h,0px))] md:hidden"
+      className="fixed inset-x-3 z-[46] bottom-[calc(9.5rem+env(safe-area-inset-bottom)+var(--consent-h,0px))] md:hidden"
       role="region"
       aria-labelledby="app-open-banner-title"
       data-testid="app-open-banner"
@@ -86,7 +87,7 @@ export default function AppOpenBanner() {
         <div className="flex shrink-0 flex-col items-end gap-1">
           <a
             href={`/app?kaynak=web-mobil-bant&magaza=${target}`}
-            onClick={writeClosedAt}
+            onClick={close}
             className="rounded-full bg-orange-600 px-4 py-2 text-xs font-bold text-white hover:bg-orange-700"
           >
             {t("open")}
