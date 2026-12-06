@@ -177,6 +177,15 @@ describe("bulgu 1: mobil teslim hesapli misafire e-posta gonderir", () => {
     expect(m.notify.pushGuestOnly).not.toHaveBeenCalled();
   });
 
+  it("admin zorla teslimi de misafire tek bildirim gonderir", async () => {
+    // Ileride `forced` icin bildirimi atlayan bir dal eklenirse bu test kirilir.
+    m.findUnique.mockImplementation(bookingFor("CHECKED_IN"));
+    const admin = { id: "admin-1", role: "ADMIN" as const };
+    expect((await checkOut("b1", { actor: admin, forced: { note: "dukkan kapali" } })).ok).toBe(true);
+    expect(m.notify.notifyCheckOut).toHaveBeenCalledTimes(1);
+    expect(m.notify.notifyCheckOut).toHaveBeenCalledWith("uye@ornek.com", "b1", "de");
+  });
+
   it("bildirim hatasi teslimi basarisiz gostermez", async () => {
     m.findUnique.mockImplementation(bookingFor("CHECKED_IN"));
     m.notify.notifyCheckOut.mockImplementation(() => {
