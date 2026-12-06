@@ -55,7 +55,9 @@ export default function Loading() {
         </div>
 
         <div className="flex flex-col gap-3 text-center">
-           <h2 className="text-sm id-eyebrow text-gray-900 animate-pulse">{t("loading")}</h2>
+           {/* Başlık değil: bu yer tutucu SSR HTML'ine akıyor ve <h2> olarak her
+               sayfanın başlık ağacına "Hazırlanıyor..." diye giriyordu. */}
+           <p role="status" aria-live="polite" className="text-sm id-eyebrow text-gray-900 animate-pulse">{t("loading")}</p>
            <div className="h-1 w-48 bg-gray-50 rounded-full overflow-hidden">
               <motion.div 
                 initial={{ x: "-100%" }}
