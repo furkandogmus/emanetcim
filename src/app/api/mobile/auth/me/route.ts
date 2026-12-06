@@ -4,7 +4,7 @@ import prisma from "@/lib/db";
 import { forbidWhileImpersonating, requireMobileUser } from "@/lib/mobile-auth";
 import { toMobileUser } from "@/lib/mobile-dto";
 import { countStaffShops } from "@/lib/shop-access";
-import { updateOwnProfile } from "@/services/auth/own-profile";
+import { MAX_AVATAR_BYTES, setOwnAvatar, updateOwnProfile } from "@/services/auth/own-profile";
 import logger from "@/lib/logger";
 
 /**
@@ -54,28 +54,18 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: "no_file" }, { status: 400 });
     }
 
-    if (file.size > 2 * 1024 * 1024) {
+    // Bayt dogrulamasi, EXIF temizligi ve yazim serviste; `file.type` istemcinin beyani, kullanilmaz.
+    if (file.size > MAX_AVATAR_BYTES) {
       return NextResponse.json({ error: "file_too_large" }, { status: 400 });
     }
-
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json({ error: "invalid_type" }, { status: 400 });
+    const result = await setOwnAvatar(auth.user.id, new Uint8Array(await file.arrayBuffer()));
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.reason === "too_large" ? "file_too_large" : "invalid_type" },
+        { status: 400 },
+      );
     }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString("base64");
-    const dataUrl = `data:${file.type};base64,${base64}`;
-
-    const updated = await prisma.user.update({
-      where: { id: auth.user.id },
-      data: { image: dataUrl },
-    });
-
-    return NextResponse.json({
-      success: true,
-      avatarUrl: updated.image,
-    });
+    return NextResponse.json({ success: true, avatarUrl: result.image });
   }
 
   const { name, phone, image, email } = await req
