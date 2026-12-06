@@ -23,8 +23,8 @@ import path from "node:path";
  *   3. **Bes uc hic sinir tasimiyordu** — sifre sifirlama onayi, token
  *      yenileme, e-posta dogrulama ve iki misafir sorgu ucu.
  *
- * Kaynak taramasi, agir bir HTTP kosum takimi kurmadan bu uc kurali da
- * sabitliyor. Kirilirsa neden kirildigi mesajda yaziyor.
+ * Hiz siniri kurallari (2 ve 3) `auth-endpoint-rate-limits.test.ts`te uclari
+ * cagirarak olculuyor; burada kalanlar kaynak taramasi.
  */
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -33,74 +33,12 @@ function read(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
-/** Hiz siniri TASIMASI ZORUNLU uclar ve neden. */
-const MUST_RATE_LIMIT: Array<{ file: string; why: string }> = [
-  {
-    file: "src/app/api/mobile/auth/session/route.ts",
-    why: "sifre ve OTP dogrular",
-  },
-  {
-    file: "src/app/api/mobile/auth/refresh/route.ts",
-    why: "token uretir",
-  },
-  {
-    file: "src/app/api/mobile/auth/verify-email/route.ts",
-    why: "token tuketir",
-  },
-  {
-    file: "src/app/api/mobile/auth/password-reset/confirm/route.ts",
-    why: "sifre yazar — hesap devralmaya en yakin uc",
-  },
-  {
-    file: "src/app/api/mobile/auth/google/route.ts",
-    why: "kimlik dogrular ve token uretir",
-  },
-  {
-    file: "src/app/api/mobile/auth/apple/route.ts",
-    why: "kimlik dogrular ve token uretir",
-  },
-  {
-    file: "src/app/api/bookings/lookup/route.ts",
-    why: "kimliksiz cagrilir ve iptale yeten bir tasiyici token uretir",
-  },
-  {
-    file: "src/app/api/bookings/lookup/me/route.ts",
-    why: "misafirin QR token'ini dondurur",
-  },
-  {
-    file: "src/app/api/bookings/guest-cancel/route.ts",
-    why: "rezervasyon iptal eder",
-  },
-];
-
 describe("kimlik dogrulama uclarinin kapilari", () => {
-  it.each(MUST_RATE_LIMIT)("$file hiz siniri tasir ($why)", ({ file }) => {
-    const src = read(file);
-    expect(src).toMatch(/rateLimit\(/);
-  });
-
-  it("hicbir kimlik ucu SABIT hiz siniri anahtari kullanmaz", () => {
-    /*
-      Sabit anahtar = tek kova = tum kullanicilar ayni sayacta. Bir saldirgan
-      kovayi doldurunca GERCEK kullanicilar 429 alir. Anahtar en az bir
-      degisken (IP ya da kimlik) tasimali — sablon dizesi bunu gorunur kilar.
-    */
-    const offenders: string[] = [];
-    for (const { file } of MUST_RATE_LIMIT) {
-      const src = read(file);
-      for (const m of src.matchAll(/rateLimit\(\s*(`[^`]*`|"[^"]*"|'[^']*')/g)) {
-        const key = m[1];
-        const hasVariable = key.startsWith("`") && key.includes("${");
-        if (!hasVariable) offenders.push(`${file}: ${key}`);
-      }
-    }
-    expect(
-      offenders,
-      "Sabit hiz siniri anahtari bulundu. Tek kova tum kullanicilari sayar ve " +
-        "saldirgan onu doldurunca gercek kullanicilar disarida kalir:\n" +
-        offenders.join("\n"),
-    ).toEqual([]);
-  });
+  /*
+    Hiz siniri ve "sabit anahtar yok" kurali 2026-12-06'dan beri DAVRANISLA
+    olculuyor: `auth-endpoint-rate-limits.test.ts` uclari gercek sinirlayiciyla
+    cagirir (sinir + 1. istek 429, baska IP etkilenmez).
+  */
 
   it("register: mobil uc SILINDI, geri gelmemeli", () => {
     /*
