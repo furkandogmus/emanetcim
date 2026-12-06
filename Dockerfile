@@ -9,6 +9,18 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=bagajpark-deps,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
 
+# Calisma zamani agaci, devDependencies'siz. `prisma` CLI bu yuzden `dependencies`te:
+# migrasyon bu imajla kosar (scripts/migrate.sh). postinstall atlandigi icin istemci
+# burada acikca uretilir.
+FROM base AS prod-deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,id=bagajpark-deps,target=/root/.npm npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+COPY prisma ./prisma
+COPY prisma.config.ts ./
+RUN DATABASE_URL="postgresql://postgres:postgres@localhost:5432/placeholder?schema=public" \
+  ./node_modules/.bin/prisma generate
+
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -46,26 +58,41 @@ RUN npx prisma generate
 COPY . .
 RUN --mount=type=cache,target=/app/.next/cache npm run build
 
+# trustHostHeader yamasi build aninda, dogrulamali. Next 16 bu degeri server.js'e
+# `hasNextSupport` (yalniz Vercel) olarak gomer ve next.config'teki degeri ezer
+# (next/dist/build/index.js); desteklenen ayar yok. Eskiden entrypoint `sed || true`
+# yapiyordu: Next metni degistirirse yama sessizce bosa duserdi. Simdi imaj derlenmez.
+# `.next` ayrica tasinir: runner'da yazilabilir tek dizin o (ISR + onbellek).
+RUN set -eu; f=.next/standalone/server.js; \
+  n=$(grep -o '"trustHostHeader":false' "$f" | wc -l); \
+  if [ "$n" -ne 1 ]; then \
+    echo "HATA: $f icinde '\"trustHostHeader\":false' $n kez bulundu (beklenen 1). Next surumu degisti mi? docker-entrypoint yamasini yeniden degerlendirin." >&2; \
+    exit 1; \
+  fi; \
+  sed -i 's/"trustHostHeader":false/"trustHostHeader":true/' "$f"; \
+  grep -q '"trustHostHeader":true' "$f"; \
+  mv .next/standalone/.next /app/standalone-dotnext
+
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
+ENV CHECKPOINT_DISABLE=1
 
+# Root degil: `node` (uid 1000). Kod ve node_modules root'a ait, yalniz `.next` node'a.
+# web servisinin volume'u yok, sunucuda chown gerekmez. node_modules standalone'in
+# budanmis agaci degil prod-deps: standalone tracer prisma CLI'yi icermiyor (2026-08-21).
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
-# NOT: standalone'in kendi budanmış node_modules'ının üzerine builder'ın TAM node_modules'ı
-# kopyalanıyor — `prisma` CLI + `dotenv` (devDependencies, standalone tracer bunları
-# içermiyordu) olmadan `prisma migrate deploy` container içinde "datasource.url property
-# is required in your Prisma config file" hatasıyla SESSİZCE başarısız oluyordu
-# (entrypoint'teki `|| echo WARNING` bunu yutuyordu — hem Hetzner hem AWS'de tespit edildi,
-# 2026-08-21). Imaj büyüyor ama migration'ların gerçekten çalışması bundan daha önemli.
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/.next/static ./.next/static
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/standalone-dotnext ./.next
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY scripts/docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
+RUN chmod 755 /docker-entrypoint.sh
 
+USER node
 EXPOSE 3000
 ENTRYPOINT ["/docker-entrypoint.sh"]
