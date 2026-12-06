@@ -141,9 +141,13 @@ describe("kanal rotadan gelir, istemciden degil", () => {
   it("mobil quote ve intent `channel: \"app\"` gecer, deftere yazar", () => {
     const intent = read("src/app/api/mobile/checkout/intent/route.ts");
     const quote = read("src/app/api/mobile/checkout/quote/route.ts");
-    expect(intent).toContain('channel: "app"');
+    // Kanal tasiyicinin rotasindan; ortak govde onu indirim kanalina cevirir.
+    const checkout = read("src/services/booking/guest-checkout.ts");
+    expect(intent).toContain('carrier: "app"');
+    expect(read("src/actions/booking.ts")).toContain('carrier: "web"');
+    expect(checkout).toContain("channel: input.carrier === 'app' ? 'app' : undefined");
     expect(quote).toContain('channel: "app"');
-    expect(intent).toContain("appDiscountAmount: discounts.appDiscountAmount");
+    expect(checkout).toContain("appDiscountAmount: discounts.appDiscountAmount");
     // Istemci semasinda kanal ya da indirim bayragi yok.
     expect(intent).not.toMatch(/channel:\s*z\./);
     expect(quote).not.toMatch(/channel:\s*z\./);

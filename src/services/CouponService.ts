@@ -149,6 +149,65 @@ export async function claimCoupon(
   };
 }
 
+/**
+ * Kupon hakkini ALMADAN ayni karari verir ve `couponId` doner: hak, rezervasyonla
+ * AYNI transaction'da `claimCouponWithinTx` ile alinir (2026-12-06).
+ *
+ * NEDEN: hak eskiden rezervasyondan ONCE ayri bir yazimla aliniyor ve olusturma
+ * basarisiz olursa `catch` icinde geri veriliyordu. Surec ikisinin arasinda
+ * olurse (deploy, OOM) hak geri verilmiyor ve kampanya kotasi gerceklesmemis
+ * bir rezervasyon icin yaniyordu. Simdi hak ile rezervasyon ya birlikte yazilir
+ * ya hic yazilmaz.
+ */
+export async function prepareCouponClaim(
+  code: string,
+  totalPrice: number,
+): Promise<CouponClaimResult> {
+  const normalized = normalizeCouponCode(code);
+  if (!normalized) return { ok: false };
+  const coupon = await prisma.coupon.findUnique({ where: { code: normalized } });
+  if (!coupon) return { ok: false };
+  if (couponIneligibility(coupon, totalPrice, new Date())) return { ok: false };
+  if (coupon.maxUses != null && coupon.usedCount >= coupon.maxUses) return { ok: false };
+  const discounted = applyDiscount(totalPrice, moneyToNumber(coupon.discount), coupon.isPercent);
+  return {
+    ok: true,
+    claimed: {
+      couponId: coupon.id,
+      totalPrice: discounted,
+      code: coupon.code,
+      discountAmount: Math.round((Math.round(totalPrice * 100) / 100 - discounted) * 100) / 100,
+    },
+  };
+}
+
+/** Hazirlanan kupon hakki transaction icinde alinamadi (kota doldu, pasiflesti, suresi gecti). */
+export class CouponUnavailableError extends Error {
+  constructor(public readonly couponId: string) {
+    super('coupon_unavailable');
+    this.name = 'CouponUnavailableError';
+  }
+}
+
+type CouponTx = Pick<Prisma.TransactionClient, '$executeRaw'>;
+
+/**
+ * Kupon hakkini cagiranin transaction'i ICINDE atomik alir; alinamazsa
+ * `CouponUnavailableError` firlatir ve transaction geri sarilir.
+ *
+ * Kosul tek ifadede: kota (`maxUses` yoksa sinirsiz), aktiflik ve sure. Ham
+ * SQL cunku iki sutunu (`usedCount < maxUses`) karsilastirmak gerekiyor.
+ */
+export async function claimCouponWithinTx(tx: CouponTx, couponId: string): Promise<void> {
+  const updated = await tx.$executeRaw`
+    UPDATE "Coupon" SET "usedCount" = "usedCount" + 1
+    WHERE id = ${couponId}
+      AND "isActive" = true
+      AND ("expiresAt" IS NULL OR "expiresAt" > now())
+      AND ("maxUses" IS NULL OR "usedCount" < "maxUses")`;
+  if (updated === 0) throw new CouponUnavailableError(couponId);
+}
+
 type CouponRow = {
   isActive: boolean;
   expiresAt: Date | null;
@@ -413,6 +472,10 @@ export class CouponService {
 
   preview(code: string, totalPrice: number): Promise<CouponPreview> {
     return previewCoupon(code, totalPrice);
+  }
+
+  prepare(code: string, totalPrice: number): Promise<CouponClaimResult> {
+    return prepareCouponClaim(code, totalPrice);
   }
 
   releaseByCode(code: string): Promise<void> {

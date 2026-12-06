@@ -82,6 +82,11 @@ export type CreateInitialBookingInput = {
    * yazar: ACTIVE degilse ya da aracinin kendi hesabiysa yok sayilir.
    */
   affiliateCode?: string | null;
+  /**
+   * Kupon hakki rezervasyonla AYNI transaction'da alinir (`claimCouponWithinTx`);
+   * alinamazsa `CouponUnavailableError` firlar ve hicbir sey yazilmaz.
+   */
+  claimCouponId?: string;
   /** `CheckoutDiscountService` araci indirimini sectiyse dusulen tutar. */
   affiliateDiscountAmount?: number;
   /** Uygulama kanali indirimi (TRY); yalnizca mobil checkout doldurur. */

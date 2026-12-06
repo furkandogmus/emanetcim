@@ -15,7 +15,7 @@
 import { applyReferralDiscount } from "@/lib/referral-discount";
 import { applyAppDiscount, type CheckoutChannel } from "@/lib/app-discount";
 import { getPricingRules } from "@/lib/platform-settings";
-import { couponService } from "@/services/CouponService";
+import { couponService, type CouponClaimResult } from "@/services/CouponService";
 import { referralService, type ReferralRejection } from "@/services/ReferralService";
 import {
   affiliateService,
@@ -79,7 +79,10 @@ export type CheckoutDiscountClaim = {
   appDiscountPct: number;
   couponDiscountAmount: number;
   couponCode?: string;
-  /** Rezervasyon yazilamazsa `couponService.release` ile geri verilir. */
+  /**
+   * `claim`: hak alindi, rezervasyon yazilamazsa `couponService.release` ile geri verilir.
+   * `select`: hak HENUZ alinmadi, rezervasyon transaction'i alir.
+   */
   couponId?: string;
   referralDiscountAmount: number;
   referredByCode?: string;
@@ -150,16 +153,34 @@ function affiliateCandidate(aff: ResolvedAffiliate | null, subtotal: number): Ca
   return { code: aff.attribution.code, amount: a.discountAmount, total: a.totalPrice };
 }
 
+type DiscountInput = {
+  subtotal: number;
+  couponCode?: string;
+  referralCode?: string;
+  affiliateCode?: string | null;
+  guest: ReferralGuest;
+  channel?: CheckoutChannel;
+};
+
 export class CheckoutDiscountService {
-  /** Rezervasyon aninda: kazanan kuponsa hakki ALINIR; alinamazsa kalan adaylarla yeniden secilir. */
-  async claim(input: {
-    subtotal: number;
-    couponCode?: string;
-    referralCode?: string;
-    affiliateCode?: string | null;
-    guest: ReferralGuest;
-    channel?: CheckoutChannel;
-  }): Promise<CheckoutDiscountClaim> {
+  /** Kazanan kuponsa hakki HEMEN ALINIR; alinamazsa kalan adaylarla yeniden secilir. */
+  async claim(input: DiscountInput): Promise<CheckoutDiscountClaim> {
+    return this.decide(input, (code, subtotal) => couponService.claim(code, subtotal));
+  }
+
+  /**
+   * Rezervasyon icin secim: kupon kazanirsa hak ALINMAZ, yalnizca `couponId`
+   * doner. Hak rezervasyonla ayni transaction'da alinir
+   * (`claimCouponWithinTx`, `src/services/booking/guest-checkout.ts`).
+   */
+  async select(input: DiscountInput): Promise<CheckoutDiscountClaim> {
+    return this.decide(input, (code, subtotal) => couponService.prepare(code, subtotal));
+  }
+
+  private async decide(
+    input: DiscountInput,
+    takeCoupon: (code: string, subtotal: number) => Promise<CouponClaimResult>,
+  ): Promise<CheckoutDiscountClaim> {
     const { guest } = input;
     const app = await resolveAppDiscount(input.channel, input.subtotal);
     const subtotal = app.totalPrice;
@@ -190,7 +211,7 @@ export class CheckoutDiscountService {
     let winner = chooseSingleDiscount({ coupon: c.coupon, referral: c.referral, affiliate });
 
     if (winner === "coupon" && input.couponCode) {
-      const claim = await couponService.claim(input.couponCode, subtotal);
+      const claim = await takeCoupon(input.couponCode, subtotal);
       if (claim.ok) {
         return {
           ...base,

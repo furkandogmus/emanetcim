@@ -26,6 +26,7 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn().mockResolvedValue(true) 
 vi.mock("@/lib/internal-api-guard", () => ({ clientIp: () => "127.0.0.1" }));
 vi.mock("@/lib/db", () => ({
   default: {
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
     shop: {
       findUnique: vi.fn().mockResolvedValue({
         id: "11111111-1111-4111-8111-111111111111",
@@ -63,7 +64,9 @@ vi.mock("@/lib/booking-server-price", () => ({
   }),
 }));
 vi.mock("@/services/CouponService", () => ({
-  couponService: { claim: mocks.claim, release: mocks.release },
+  // Rezervasyon yolu hakki `prepare` ile hazirlar, transaction'da alir.
+  couponService: { claim: mocks.claim, prepare: mocks.claim, release: mocks.release },
+  CouponUnavailableError: class CouponUnavailableError extends Error {},
 }));
 vi.mock("@/services/ReferralService", () => ({
   referralService: { resolveDiscount: vi.fn().mockResolvedValue(null) },
@@ -126,7 +129,7 @@ describe("POST /api/mobile/checkout/intent", () => {
     expect(mocks.claim).not.toHaveBeenCalled();
   });
 
-  it("es zamanli tekrar: kazananin kaydi doner ve kupon hakki geri verilir", async () => {
+  it("es zamanli tekrar: kazananin kaydi doner, kupon hakki ayri yazimla alinmadigi icin geri verilecek bir sey yok", async () => {
     mocks.claim.mockResolvedValue({
       ok: true,
       claimed: { totalPrice: 270, couponId: "c-1", discountAmount: 30, code: "YAZ" },
@@ -135,7 +138,8 @@ describe("POST /api/mobile/checkout/intent", () => {
     const res = await POST(req({ couponCode: "YAZ" }, { "idempotency-key": "attempt-0123456789" }));
     expect(res!.status).toBe(200);
     expect((await res!.json()).bookingId).toBe("b-1");
-    expect(mocks.release).toHaveBeenCalledWith("c-1");
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ claimCouponId: "c-1" }));
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 
   it("gecersiz biçimli anahtar 400", async () => {
@@ -152,14 +156,14 @@ describe("POST /api/mobile/checkout/intent", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("alinan kupon hakki, tutar ayrisinca geri verilir", async () => {
+  it("tutar ayrisinca kupon hakki hic alinmaz", async () => {
     mocks.claim.mockResolvedValue({
       ok: true,
       claimed: { totalPrice: 270, couponId: "c-1", discountAmount: 30, code: "YAZ" },
     });
     const res = await POST(req({ couponCode: "YAZ", expectedTotal: 250 }));
     expect(res!.status).toBe(409);
-    expect(mocks.release).toHaveBeenCalledWith("c-1");
+    expect(mocks.release).not.toHaveBeenCalled();
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -176,5 +180,28 @@ describe("POST /api/mobile/checkout/intent", () => {
     mocks.create.mockResolvedValue({ ...existing, id: "b-3" });
     const res = await POST(req());
     expect(res!.status).toBe(200);
+  });
+
+  it("hak transaction'da alinamazsa (kota arada doldu) kuponsuz yeniden secilir; tutar tutmazsa 409", async () => {
+    const { CouponUnavailableError } = await import("@/services/CouponService");
+    mocks.claim.mockResolvedValue({
+      ok: true,
+      claimed: { totalPrice: 270, couponId: "c-1", discountAmount: 30, code: "YAZ" },
+    });
+    mocks.create.mockRejectedValueOnce(new CouponUnavailableError("c-1"));
+    mocks.create.mockResolvedValueOnce({ ...existing, id: "b-4" });
+    const ok = await POST(req({ couponCode: "YAZ" }));
+    expect(ok!.status).toBe(200);
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ totalPrice: 300, claimCouponId: undefined, couponCode: undefined }),
+    );
+
+    mocks.create.mockReset();
+    mocks.create.mockRejectedValueOnce(new CouponUnavailableError("c-1"));
+    const changed = await POST(req({ couponCode: "YAZ", expectedTotal: 270 }));
+    expect(changed!.status).toBe(409);
+    expect(await changed!.json()).toEqual({ error: "price_changed", totalPrice: 300 });
+    expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 });
