@@ -38,10 +38,19 @@ describe("bookingNotificationEmail", () => {
 
   it("adres yoksa ya da yer tutucuysa `null` döner", () => {
     expect(bookingNotificationEmail({ guestEmail: null, guest: null })).toBeNull();
-    expect(bookingNotificationEmail({})).toBeNull();
-    expect(bookingNotificationEmail({ guestEmail: "" })).toBeNull();
+    expect(bookingNotificationEmail({ guestEmail: "", guest: null })).toBeNull();
     // "@" tasimayan yer tutucular (telefonla rezervasyon) alici degildir.
-    expect(bookingNotificationEmail({ guestEmail: "05551112233" })).toBeNull();
+    expect(bookingNotificationEmail({ guestEmail: "05551112233", guest: null })).toBeNull();
+  });
+
+  it("`guest` iliskisini secmeyen sorgu DERLENMEZ", () => {
+    /*
+      2026-12-06: mobil teslim uclari `guest`siz seciyordu; alan opsiyonel oldugu
+      icin derlendi ve hesapli misafir sessizce `null` aliciya dustu. `typecheck`
+      bu satirda hata bekler; tip gevserse `@ts-expect-error` kullanilmamis olur.
+    */
+    // @ts-expect-error -- `guest` anahtari zorunlu
+    expect(bookingNotificationEmail({ guestEmail: null })).toBeNull();
   });
 });
 
@@ -57,6 +66,16 @@ describe("alıcı kuralı tek yerde", () => {
     }
     return out;
   }
+
+  it("teslim bildirimini taşıyıcı göndermiyor: servis gönderir", () => {
+    // Taşıyıcı göndermeye kalkınca alıcının girdisini (`guest` seçimi) de o kurar;
+    // mobil uçlar tam orada yanılmıştı. Gönderim `notifyGuestOfHandover`da.
+    const re = /notificationService\s*\.\s*notifyCheck(?:In|Out)\(/;
+    const offenders = ROOTS.flatMap((r) => walk(path.join(process.cwd(), r)))
+      .filter((f) => re.test(fs.readFileSync(f, "utf8")))
+      .map((f) => path.relative(process.cwd(), f));
+    expect(offenders, "Teslim bildirimi servise ait:\n" + offenders.join("\n")).toEqual([]);
+  });
 
   it("hiçbir taşıyıcı kendi alıcı kuralını yazmıyor", () => {
     // `booking.guestEmail` / `booking.guest?.email` uzerinden DOGRUDAN bildirim

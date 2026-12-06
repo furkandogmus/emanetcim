@@ -9,7 +9,8 @@ import { sealService } from '@/services/SealService';
 import { getPricingRules } from '@/lib/platform-settings';
 import { PartnerCheckOutResult } from '@/types/partner-booking';
 import { bookingEventService } from '@/services/BookingEventService';
-import type { PaymentActor } from '@/services/PaymentService';
+import { canOperateBookingAtShop } from '@/services/booking/access';
+import { notifyGuestOfHandover, type HandoverActor } from '@/services/booking/handover';
 import { affiliateService } from '@/services/AffiliateService';
 
 type CheckOutChargeSource = Parameters<
@@ -39,17 +40,19 @@ export async function checkOut(
   bookingId: string,
   opts: {
     brokenSealNumbers?: number[];
-    actor?: PaymentActor;
+    /** Zorunlu: yetki bundan sorulur, `CHECKED_OUT` olayinin `actorId`si budur. */
+    actor: HandoverActor;
     /**
      * Yonetici zorla teslimi: misafir tezgahta degil, gecikme ucreti
      * KESILMEZ, erken teslim iadesi YAZILMAZ ve aciklama olaya yazilir. Muhur/durum kurallari aynen gecer.
      */
     forced?: { note: string };
-  } = {},
+  },
 ): Promise<PartnerCheckOutResult> {
   const brokenSealNumbers = opts.brokenSealNumbers ?? [];
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
+    include: { shop: { select: { id: true, ownerId: true } }, guest: { select: { email: true } } },
   });
 
   if (!booking) {
@@ -58,6 +61,9 @@ export async function checkOut(
       code: 'NOT_FOUND',
       message: 'Rezervasyon bulunamadı.',
     };
+  }
+  if (!(await canOperateBookingAtShop(booking, opts.actor))) {
+    return { ok: false, code: 'FORBIDDEN', message: 'Bu rezervasyon için yetkiniz yok.' };
   }
   if (booking.status !== 'CHECKED_IN') {
     return {
@@ -156,9 +162,9 @@ export async function checkOut(
     void bookingEventService.record({
       bookingId,
       event: "CHECKED_OUT",
-      actorId: opts.actor?.id ?? null,
-      actorRole: opts.actor?.role ?? null,
-      impersonatedBy: opts.actor?.impersonatedBy ?? null,
+      actorId: opts.actor.id,
+      actorRole: opts.actor.role,
+      impersonatedBy: opts.actor.impersonatedBy ?? null,
       metadata: {
         lateFeeApplied: lateFeeTry,
         refundAmount: refundAmount > 0 ? refundAmount : undefined,
@@ -168,6 +174,8 @@ export async function checkOut(
         ...(opts.forced ? { forced: true, note: opts.forced.note } : {}),
       },
     }).catch((err) => logger.error({ err, bookingId }, "booking_event_checked_out_failed"));
+
+    notifyGuestOfHandover('checkOut', booking);
 
     return {
       ok: true,

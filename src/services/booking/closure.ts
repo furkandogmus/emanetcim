@@ -22,9 +22,8 @@ import {
 import { cancelBooking } from '@/services/booking/lifecycle';
 import { checkOut } from '@/services/booking/check-out';
 import { canManageBookingAtShop, canOperateBookingAtShop } from '@/services/booking/access';
-import { bookingNotificationEmail } from '@/services/booking/guest-contact';
 import { notificationService } from '@/services/NotificationService';
-import type { PaymentActor } from '@/services/PaymentService';
+import type { HandoverActor } from '@/services/booking/handover';
 import type { Role } from '@prisma/client';
 
 export type ClosureActor = { id: string; role: Role; impersonatedBy?: string | null };
@@ -48,7 +47,7 @@ function cleanNote(note: unknown): string {
   return typeof note === 'string' ? note.trim().slice(0, NOTE_MAX_LENGTH) : '';
 }
 
-function paymentActor(actor: ClosureActor): PaymentActor {
+function paymentActor(actor: ClosureActor): HandoverActor {
   return { id: actor.id, role: actor.role, impersonatedBy: actor.impersonatedBy ?? null };
 }
 
@@ -136,15 +135,7 @@ export async function adminForceCheckOut(
     ip: input.ip ?? null,
   });
 
-  const locale = booking.locale ?? 'tr';
-  const email = bookingNotificationEmail(booking);
-  if (email) {
-    void notificationService
-      .notifyCheckOut(email, bookingId, locale)
-      .catch((err) => logger.error({ err, bookingId }, 'notify_force_checkout_guest_failed'));
-  } else {
-    notificationService.pushGuestOnly(bookingId, 'checkOut', locale);
-  }
+  // Misafir bildirimi `checkOut`un icinde; burada yalniz dukkana haber verilir.
   void notificationService
     .notifyPartnerAdminAction({ bookingId, kind: 'force_checked_out', note })
     .catch((err) => logger.error({ err, bookingId }, 'notify_force_checkout_partner_failed'));

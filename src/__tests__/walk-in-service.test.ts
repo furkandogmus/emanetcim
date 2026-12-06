@@ -174,7 +174,13 @@ describe("dogrulama ve sinirlar", () => {
 describe("teslim alma ve bildirim", () => {
   it("muhur kapaliyken hemen teslim alinir", async () => {
     const r = await walkInBookingService.create(STAFF, input());
-    expect(h.checkIn).toHaveBeenCalledWith(expect.any(String), undefined, { id: STAFF.id, role: "GUEST", impersonatedBy: null });
+    // `notifyGuest: false`: misafir walk-in onay e-postasini aliyor, teslim e-postasi ikinci kez gitmez.
+    expect(h.checkIn).toHaveBeenCalledWith(
+      expect.any(String),
+      undefined,
+      { id: STAFF.id, role: "GUEST", impersonatedBy: null },
+      { notifyGuest: false },
+    );
     expect(r).toMatchObject({ ok: true, checkedIn: true, needsCheckIn: false, emailQueued: false });
   });
 

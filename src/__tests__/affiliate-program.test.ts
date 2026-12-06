@@ -85,6 +85,9 @@ import { checkoutDiscountService } from "@/services/CheckoutDiscountService";
 import { createInitialBooking } from "@/services/booking/create";
 import { checkOut } from "@/services/booking/check-out";
 
+/** Teslim islemleri aktor ister; yonetici dukkan erisimi icin veritabanina gitmez. */
+const TEST_ADMIN = { id: "admin-1", role: "ADMIN" as const };
+
 const D = (v: number | string) => new Prisma.Decimal(v);
 
 function affiliateRow(over: Record<string, unknown> = {}) {
@@ -340,14 +343,14 @@ describe("komisyon yalnizca tamamlanan rezervasyonda", () => {
   it("erken teslim iadesi komisyon tabanindan duser (taban 0'in altina inmez)", async () => {
     m.prisma.booking.findUnique.mockResolvedValue(checkedIn);
     m.refund.value = 49.9;
-    await checkOut("b1");
+    await checkOut("b1", { actor: TEST_ADMIN });
     const row = m.tx.affiliateCommission.createMany.mock.calls[0][0].data[0];
     expect(row.baseAmount.toFixed(2)).toBe("200.00");
     expect(row.amount.toFixed(2)).toBe("20.00");
     vi.clearAllMocks();
     m.tx.booking.updateMany.mockResolvedValue({ count: 1 });
     m.refund.value = 999;
-    await checkOut("b1");
+    await checkOut("b1", { actor: TEST_ADMIN });
     const zero = m.tx.affiliateCommission.createMany.mock.calls[0][0].data[0];
     expect(zero.baseAmount.toFixed(2)).toBe("0.00");
     expect(zero.amount.toFixed(2)).toBe("0.00");
@@ -355,7 +358,7 @@ describe("komisyon yalnizca tamamlanan rezervasyonda", () => {
 
   it("yonetici zorla teslimi komisyon YAZMAZ (urun karari)", async () => {
     m.prisma.booking.findUnique.mockResolvedValue(checkedIn);
-    expect(await checkOut("b1", { forced: { note: "misafir dukkana geldi" } })).toMatchObject({ ok: true });
+    expect(await checkOut("b1", { actor: TEST_ADMIN, forced: { note: "misafir dukkana geldi" } })).toMatchObject({ ok: true });
     expect(m.tx.affiliateCommission.createMany).not.toHaveBeenCalled();
   });
 
@@ -363,7 +366,7 @@ describe("komisyon yalnizca tamamlanan rezervasyonda", () => {
     m.prisma.booking.findUnique.mockResolvedValue(checkedIn);
     // Aracinin bugunku orani 25: kopya (10) kullanilmali.
     m.prisma.affiliate.findUnique.mockResolvedValue(affiliateRow({ commissionRate: D(25) }));
-    expect(await checkOut("b1")).toMatchObject({ ok: true });
+    expect(await checkOut("b1", { actor: TEST_ADMIN })).toMatchObject({ ok: true });
     const row = m.tx.affiliateCommission.createMany.mock.calls[0][0];
     expect(row.skipDuplicates).toBe(true);
     expect(row.data[0]).toMatchObject({ affiliateId: "aff-1", bookingId: "b1" });
@@ -373,13 +376,13 @@ describe("komisyon yalnizca tamamlanan rezervasyonda", () => {
 
   it("atifsiz rezervasyon satir uretmez", async () => {
     m.prisma.booking.findUnique.mockResolvedValue({ ...checkedIn, affiliateId: null, affiliateCommissionRate: null });
-    await checkOut("b1");
+    await checkOut("b1", { actor: TEST_ADMIN });
     expect(m.tx.affiliateCommission.createMany).not.toHaveBeenCalled();
   });
 
   it.each(["CANCELLED", "APPROVED"])("%s rezervasyon teslim edilemez, komisyon dogmaz", async (status) => {
     m.prisma.booking.findUnique.mockResolvedValue({ ...checkedIn, status });
-    expect(await checkOut("b1")).toMatchObject({ ok: false, code: "INVALID_STATUS" });
+    expect(await checkOut("b1", { actor: TEST_ADMIN })).toMatchObject({ ok: false, code: "INVALID_STATUS" });
     expect(m.tx.affiliateCommission.createMany).not.toHaveBeenCalled();
   });
 

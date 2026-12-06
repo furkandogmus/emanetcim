@@ -14,6 +14,8 @@ import { PartnerCheckInResult } from '@/types/partner-booking';
 import { bookingEventService } from '@/services/BookingEventService';
 import { paymentService, type PaymentActor } from '@/services/PaymentService';
 import type { CheckInSealPayload } from '@/services/BookingService';
+import { notifyGuestOfHandover, type HandoverActor } from '@/services/booking/handover';
+import { canOperateBookingAtShop } from '@/services/booking/access';
 
 export type CheckInOptions = {
   /**
@@ -23,6 +25,11 @@ export type CheckInOptions = {
    * `outside_hours: true` yazilir.
    */
   outsideHours?: boolean;
+  /**
+   * Misafire teslim bildirimi. Walk-in `false` gecer: misafir tezgahta ve
+   * kendi onay e-postasini zaten aliyor.
+   */
+  notifyGuest?: boolean;
 };
 
 /** Saat disi onayi bu aktor icin gecerli mi? Web ve mobil ayni kurali buradan alir. */
@@ -36,14 +43,14 @@ export function canOverrideClosedHours(
 
 export async function checkIn(
   bookingId: string,
-  seals?: CheckInSealPayload,
-  actor?: PaymentActor,
+  seals: CheckInSealPayload | undefined,
+  actor: HandoverActor,
   opts: CheckInOptions = {},
 ): Promise<PartnerCheckInResult> {
   try {
     const existing = await prisma.booking.findUnique({
       where: { id: bookingId },
-      include: { shop: true, seals: true },
+      include: { shop: true, seals: true, guest: { select: { email: true } } },
     });
     if (!existing) {
       return {
@@ -51,6 +58,10 @@ export async function checkIn(
         code: 'NOT_FOUND',
         message: 'Rezervasyon bulunamadı.',
       };
+    }
+    // Yetki serviste: onay/ret gibi, tasiyicinin unutabilecegi bir kontrol degil.
+    if (!(await canOperateBookingAtShop(existing, actor))) {
+      return { ok: false, code: 'FORBIDDEN', message: 'Bu rezervasyon için yetkiniz yok.' };
     }
     /*
       Kurallar burada okunuyor cunku hem saat toleransi hem muhur zorunlulugu
@@ -277,6 +288,8 @@ export async function checkIn(
         ? { previousStatus: existing.status, outside_hours: true }
         : { previousStatus: existing.status },
     }).catch((err) => logger.error({ err, bookingId }, "booking_event_checked_in_failed"));
+
+    if (opts.notifyGuest !== false) notifyGuestOfHandover('checkIn', existing);
 
     return { ok: true };
   } catch (error) {

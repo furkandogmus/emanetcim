@@ -1,9 +1,7 @@
 "use server";
 
 import type { BagRevisionErrorCode } from '@/services/booking/bag-revision';
-import { DEFAULT_NOTIFICATION_LOCALE } from "@/lib/request-locale";
 import { bookingService, type CheckInSealPayload } from "@/services/BookingService";
-import { notificationService } from "@/services/NotificationService";
 import prisma from "@/lib/db";
 import { revalidatePathAllLocales } from "@/lib/revalidate-locales";
 import { verifyQrToken } from "@/lib/qr-token";
@@ -13,7 +11,6 @@ import { sealService } from "@/services/SealService";
 import logger from "@/lib/logger";
 import { z } from "zod";
 import { parseCheckInSeals } from "@/lib/seal-payload";
-import { bookingNotificationEmail } from "@/services/booking/guest-contact";
 import { requirePartner, requireUser, assertUser, requireShopAccess } from "@/lib/action-auth";
 import { hasShopAccess, operableShopIds } from "@/lib/shop-access";
 
@@ -269,7 +266,7 @@ export async function checkInAction(
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { shop: true, guest: { select: { email: true } } },
+    select: { shop: { select: { id: true, ownerId: true } } },
   });
   if (!booking) {
     return {
@@ -279,6 +276,10 @@ export async function checkInAction(
     };
   }
 
+  /*
+    Yetkiyi servis de soruyor; bu erken kapi yalnizca fotograf yuklemesinden ONCE
+    durmak icin: yetkisiz biri depolamaya bayt yazamasin.
+  */
   if (!(await hasShopAccess(actor, booking.shop, "operate"))) {
     return {
       success: false as const,
@@ -335,28 +336,7 @@ export async function checkInAction(
   );
 
   if (result.ok) {
-    /*
-      Alici kurali SERVISTE: web `booking.guest?.email`, mobil ise
-      `booking.guestEmail` bakiyordu — biri hesapli, digeri hesapsiz misafiri
-      atliyordu. `bookingNotificationEmail` ikisini de kapsar.
-    */
-    const recipient = bookingNotificationEmail(booking);
-    if (recipient) {
-      /*
-        MISAFIRIN dili, esnafinki DEGIL. Burada `getLocale()` cagriliyordu ve o,
-        action'i calistiran ESNAFIN arayuz dilidir: Almanca panel kullanan bir
-        esnaf check-in yapinca Japon misafire Almanca "valizinizi teslim aldik"
-        gidiyordu. Dogru kaynak rezervasyonun kendisi (`Booking.locale`).
-      */
-      await notificationService.notifyCheckIn(
-        recipient,
-        booking.id,
-        booking.locale ?? DEFAULT_NOTIFICATION_LOCALE,
-      );
-    } else {
-      notificationService.pushGuestOnly(booking.id, "checkIn", booking.locale ?? DEFAULT_NOTIFICATION_LOCALE);
-    }
-
+    // Misafir bildirimi servisin icinde (`notifyGuestOfHandover`).
     revalidatePartnerPaths();
     return { success: true as const };
   }
@@ -378,40 +358,17 @@ export async function checkOutAction(qrTokenOrBookingId: string) {
   const payload = await verifyQrToken(qrTokenOrBookingId);
   if (payload) bookingId = payload.bookingId;
 
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: { shop: true, guest: { select: { email: true } } },
+  /*
+    Yetki, varlik ve misafir bildirimi serviste. Aktor ZORUNLU: eskiden burada
+    gecilmiyordu ve web'den yapilan teslimin `CHECKED_OUT` olayi `actorId: null`
+    yaziliyordu. Web arayuzu bozuk muhur sormuyor; liste bilerek bos.
+  */
+  const result = await bookingService.checkOut(bookingId, {
+    actor: { id: actor.id, role: actor.role },
+    brokenSealNumbers: [],
   });
-  if (!booking) {
-    return {
-      success: false as const,
-      error: "Errors.bookingNotFound",
-      code: "NOT_FOUND" as const,
-    };
-  }
-  if (!(await hasShopAccess(actor, booking.shop, "operate"))) {
-    return {
-      success: false as const,
-      error: "Errors.unauthorized",
-      code: "FORBIDDEN" as const,
-    };
-  }
-
-  const result = await bookingService.checkOut(bookingId);
 
   if (result.ok) {
-    const recipient = bookingNotificationEmail(booking);
-    if (recipient) {
-      // MISAFIRIN dili; gerekcesi check-in dalinda.
-      await notificationService.notifyCheckOut(
-        recipient,
-        booking.id,
-        booking.locale ?? DEFAULT_NOTIFICATION_LOCALE,
-      );
-    } else {
-      notificationService.pushGuestOnly(booking.id, "checkOut", booking.locale ?? DEFAULT_NOTIFICATION_LOCALE);
-    }
-
     revalidatePartnerPaths();
     return { success: true as const };
   }

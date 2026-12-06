@@ -17,10 +17,14 @@
  * tek satir ve tek yerde.
  */
 
-/** `select` / `include` ile en az bu iki alan cekilmis olmali. */
+/**
+ * Iki alan da ZORUNLU anahtar: `guest` iliskisini secmeyi unutan sorgu derlenmez.
+ * Opsiyonelken mobil teslim uclari `guest`siz seciyordu ve hesapli misafir
+ * sessizce `null` aliciya dusuyordu (2026-12-06).
+ */
 export type BookingContactFields = {
-  guestEmail?: string | null;
-  guest?: { email?: string | null } | null;
+  guestEmail: string | null;
+  guest: { email: string | null } | null;
 };
 
 /**

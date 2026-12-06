@@ -4,6 +4,9 @@ import { BookingService } from "../services/BookingService";
 import { isShopOpenAt } from "@/lib/shop-hours";
 import { isOpenForHandover } from "@/lib/shop-schedule";
 
+/** Teslim islemleri aktor ister; yonetici dukkan erisimi icin veritabanina gitmez. */
+const TEST_ADMIN = { id: "admin-1", role: "ADMIN" as const };
+
 /**
  * `vi.clearAllMocks()` çağrıları temizler ama `mockResolvedValue` ile verilen
  * GERÇEKLEŞTİRİMİ temizlemez. Bir testin kurduğu kural seti, aksi belirtilmezse
@@ -136,7 +139,7 @@ describe("BookingService Deep Logic", () => {
         shop: { id: "s1", openingTime: "09:00", closingTime: "18:00" },
       } as any);
 
-      const result = await service.checkIn("b1");
+      const result = await service.checkIn("b1", undefined, TEST_ADMIN);
       
       expect(result.ok).toBe(false);
       expect((result as any).code).toBe("SHOP_CLOSED");
@@ -154,7 +157,7 @@ describe("BookingService Deep Logic", () => {
         shop: { id: "s1" },
       } as any);
 
-      const result = await service.checkIn("b1");
+      const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
       expect(result.ok).toBe(true);
       expect(mockTx.booking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
@@ -182,7 +185,7 @@ describe("BookingService Deep Logic", () => {
         mockPrisma.booking.findUnique.mockResolvedValue(paidBooking as any);
         mockPaymentService.hasCapturedPayment.mockResolvedValue(false);
 
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(true);
         expect(mockPaymentService.openIntent).toHaveBeenCalledWith(
@@ -195,7 +198,7 @@ describe("BookingService Deep Logic", () => {
         mockPrisma.booking.findUnique.mockResolvedValue(paidBooking as any);
         mockPaymentService.hasCapturedPayment.mockResolvedValue(true);
 
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(true);
         expect(mockPaymentService.openIntent).not.toHaveBeenCalled();
@@ -208,7 +211,7 @@ describe("BookingService Deep Logic", () => {
         mockPaymentService.hasCapturedPayment.mockResolvedValue(false);
         mockPaymentService.capabilities.capturesOnline = true;
 
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(false);
         expect((result as any).code).toBe("PAYMENT_REQUIRED");
@@ -226,7 +229,7 @@ describe("BookingService Deep Logic", () => {
           message: "x",
         });
 
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(false);
         expect((result as any).code).toBe("PAYMENT_REQUIRED");
@@ -247,7 +250,7 @@ describe("BookingService Deep Logic", () => {
           return { count: 1 };
         });
 
-        await service.checkIn("b1");
+        await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(order).toEqual(["capture", "checkin"]);
       });
@@ -285,7 +288,7 @@ describe("BookingService Deep Logic", () => {
       });
 
       it("ayar AÇIKKEN mühürsüz check-in reddedilir", async () => {
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(false);
         expect((result as any).code).toBe("SEAL_REQUIRED");
@@ -296,7 +299,7 @@ describe("BookingService Deep Logic", () => {
         const result = await service.checkIn("b1", {
           sealAssignments: [assignments[0]] as any,
           faultySealNumbers: [],
-        });
+        }, TEST_ADMIN);
 
         expect(result.ok).toBe(false);
         expect((result as any).code).toBe("SEAL_COUNT_MISMATCH");
@@ -306,7 +309,7 @@ describe("BookingService Deep Logic", () => {
       it("ayar KAPALIYKEN mühürsüz check-in geçer — lansman esnafı bloke edilmez", async () => {
         mockGetPricingRules.mockResolvedValue(BASE_PRICING_RULES);
 
-        const result = await service.checkIn("b1");
+        const result = await service.checkIn("b1", undefined, TEST_ADMIN);
 
         expect(result.ok).toBe(true);
       });
@@ -320,7 +323,7 @@ describe("BookingService Deep Logic", () => {
         const result = await service.checkIn("b1", {
           sealAssignments: assignments as any,
           faultySealNumbers: [],
-        });
+        }, TEST_ADMIN);
 
         expect(result.ok).toBe(true);
         expect(mockSealService.applyCheckInWithinTx).toHaveBeenCalledWith(
@@ -342,7 +345,7 @@ describe("BookingService Deep Logic", () => {
         const result = await service.checkIn("b1", {
           sealAssignments: assignments as any,
           faultySealNumbers: [],
-        });
+        }, TEST_ADMIN);
 
         expect(result.ok).toBe(false);
         expect((result as any).code).toBe("SEAL_NOT_ASSIGNED");
@@ -351,7 +354,7 @@ describe("BookingService Deep Logic", () => {
       it("geçersiz mühür TAHSİLATTAN ÖNCE reddedilir — para 'alındı' diye yazılmaz", async () => {
         mockGetPricingRules.mockResolvedValue(BASE_PRICING_RULES);
         mockSealService.assertCheckInSealsUsable.mockRejectedValueOnce(new Error("SEAL_FAULTY_INVALID:999"));
-        const res = await service.checkIn("b1", { sealAssignments: [], faultySealNumbers: [999] });
+        const res = await service.checkIn("b1", { sealAssignments: [], faultySealNumbers: [999] }, TEST_ADMIN);
         expect(res.ok).toBe(false);
         expect(res.ok ? null : res.code).toBe("SEAL_FAULTY_INVALID");
         expect(mockPaymentService.openIntent).not.toHaveBeenCalled();
@@ -364,7 +367,7 @@ describe("BookingService Deep Logic", () => {
         const result = await service.checkIn("b1", {
           sealAssignments: [],
           faultySealNumbers: [999],
-        });
+        }, TEST_ADMIN);
 
         expect(result.ok).toBe(true);
         expect(mockSealService.applyCheckInWithinTx).toHaveBeenCalledWith(
@@ -385,7 +388,7 @@ describe("BookingService Deep Logic", () => {
         checkOutTime: scheduledCheckOut,
       } as any);
 
-      const result = await service.checkOut("b1");
+      const result = await service.checkOut("b1", { actor: TEST_ADMIN });
 
       expect(result.ok).toBe(true);
       expect(mockTx.booking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
@@ -408,7 +411,7 @@ describe("BookingService Deep Logic", () => {
         bagCountS: 1, bagCountM: 0, bagCountXl: 0,
       } as any);
 
-      await service.checkOut("b1");
+      await service.checkOut("b1", { actor: TEST_ADMIN });
 
       expect(mockTx.booking.updateMany).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({

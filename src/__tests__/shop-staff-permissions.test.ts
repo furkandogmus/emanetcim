@@ -6,12 +6,13 @@ import { NextRequest } from "next/server";
  * gercek kapi (`src/lib/shop-access.ts`) ve gercek uclarla. Veritabani bellek ici:
  * tek dukkan `s1` (sahibi `owner`), personeli `staff`.
  */
-const { db, mockRequireMobileUser, mockCheckIn, mockCancel, mockListTeam, mockInvite } = vi.hoisted(() => {
+const { db, mockRequireMobileUser, mockCancel, mockListTeam, mockInvite } = vi.hoisted(() => {
   const shops = [{ id: "s1", ownerId: "owner", name: "Otel", isActive: true, createdAt: new Date(0), timezone: "Europe/Istanbul" }];
   const members: { shopId: string; userId: string }[] = [];
   const db = {
     shops,
     members,
+    bookingStatus: "PAID",
     shop: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => shops.find((s) => s.id === where.id) ?? null),
       findMany: vi.fn(async ({ where }: { where: { ownerId?: string; id?: { in: string[] } } }) =>
@@ -34,7 +35,7 @@ const { db, mockRequireMobileUser, mockCheckIn, mockCancel, mockListTeam, mockIn
     booking: {
       findUnique: vi.fn(async () => ({
         id: "b1",
-        status: "PAID",
+        status: db.bookingStatus,
         checkInTime: new Date(Date.now() + 3600_000),
         guestId: "guest",
         guestEmail: null,
@@ -47,7 +48,6 @@ const { db, mockRequireMobileUser, mockCheckIn, mockCancel, mockListTeam, mockIn
   return {
     db,
     mockRequireMobileUser: vi.fn(),
-    mockCheckIn: vi.fn(),
     mockCancel: vi.fn(),
     mockListTeam: vi.fn(),
     mockInvite: vi.fn(),
@@ -61,7 +61,14 @@ vi.mock("@/lib/mobile-auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/mobile-auth")>()),
   requireMobileUser: mockRequireMobileUser,
 }));
-vi.mock("@/services/BookingService", () => ({ bookingService: { checkIn: mockCheckIn } }));
+/*
+  Check-in GERCEK servisle kosar: yetki kapisi artik servisin icinde. Kapiyi gecen
+  istek, rezervasyon zaten teslim edilmis oldugu icin `INVALID_STATUS` (400) ile
+  durur; hicbir sey yazilmaz.
+*/
+vi.mock("@/lib/platform-settings", () => ({
+  getPricingRules: vi.fn().mockResolvedValue({ checkInGraceMin: 30, requireSealsOnCheckIn: false }),
+}));
 vi.mock("@/services/booking/lifecycle", () => ({ cancelBooking: mockCancel }));
 vi.mock("@/services/NotificationService", () => ({
   notificationService: { notifyCheckIn: vi.fn().mockResolvedValue(undefined), pushGuestOnly: vi.fn() },
@@ -97,7 +104,7 @@ const post = (url: string, body: unknown = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   db.members.splice(0, db.members.length, { shopId: "s1", userId: "staff" });
-  mockCheckIn.mockResolvedValue({ ok: true });
+  db.bookingStatus = "PAID";
   mockCancel.mockResolvedValue({ ok: true });
   mockListTeam.mockResolvedValue({ members: [], invites: [], limit: 10 });
   mockInvite.mockResolvedValue({ ok: true, kind: "invited" });
@@ -120,12 +127,14 @@ describe("seviye kurali", () => {
 });
 
 describe("mobil uclar: yetki matrisi", () => {
-  const checkInStatus: Record<Who, number> = { owner: 200, staff: 200, otherPartner: 403, guest: 403 };
+  // 400 = kapiyi gecti, servis durum kuralinda durdu; 403 = servisin yetki kapisi.
+  const checkInStatus: Record<Who, number> = { owner: 400, staff: 400, otherPartner: 403, guest: 403 };
   it.each(Object.keys(checkInStatus) as Who[])("check-in (operate): %s", async (who) => {
+    db.bookingStatus = "CHECKED_OUT";
     as(who);
     const res = (await checkIn(post("/bookings/b1/check-in"), params))!;
     expect(res.status).toBe(checkInStatus[who]);
-    expect(mockCheckIn).toHaveBeenCalledTimes(checkInStatus[who] === 200 ? 1 : 0);
+    expect((await res.json()).error).toBe(checkInStatus[who] === 403 ? "forbidden" : "INVALID_STATUS");
   });
 
   const cancelStatus: Record<Who, number> = { owner: 200, staff: 403, otherPartner: 403, guest: 403 };
@@ -154,8 +163,9 @@ describe("mobil uclar: yetki matrisi", () => {
   });
 
   it("personel cikarilinca bir sonraki istek reddedilir (onbellek yok)", async () => {
+    db.bookingStatus = "CHECKED_OUT";
     as("staff");
-    expect((await checkIn(post("/bookings/b1/check-in"), params))!.status).toBe(200);
+    expect((await checkIn(post("/bookings/b1/check-in"), params))!.status).toBe(400);
     db.members.splice(0, db.members.length);
     expect((await checkIn(post("/bookings/b1/check-in"), params))!.status).toBe(403);
   });

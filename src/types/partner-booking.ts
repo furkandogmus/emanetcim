@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 
 export type PartnerCheckInErrorCode =
   | "NOT_FOUND"
+  /* Aktor bu dukkanda operasyon yetkisine sahip degil. */
+  | "FORBIDDEN"
   | "INVALID_STATUS"
   | "SHOP_CLOSED"
   /**
@@ -22,6 +24,7 @@ export type PartnerCheckInErrorCode =
 
 export type PartnerCheckOutErrorCode =
   | "NOT_FOUND"
+  | "FORBIDDEN"
   | "INVALID_STATUS"
   | "REFUND_FAILED"
   /* "Saglam degil" isaretlenen muhur bu rezervasyona ait degil. */

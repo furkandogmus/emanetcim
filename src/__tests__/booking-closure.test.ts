@@ -134,7 +134,7 @@ describe("adminCancelBooking", () => {
 });
 
 describe("adminForceCheckOut", () => {
-  it("yalniz CHECKED_IN; checkOut forced ile, denetim + bildirim", async () => {
+  it("yalniz CHECKED_IN; checkOut forced ile, denetim + dukkana bildirim", async () => {
     m.prisma.booking.findUnique.mockResolvedValue(booking("CHECKED_IN"));
     const r = await adminForceCheckOut("b1", ADMIN, { note: "misafir dukkana geldi" });
     expect(r).toEqual({ ok: true });
@@ -143,17 +143,11 @@ describe("adminForceCheckOut", () => {
       forced: { note: "misafir dukkana geldi" },
     });
     expect(m.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "admin.booking.force_checkout" }));
-    expect(m.notify.notifyCheckOut).toHaveBeenCalledWith("misafir@ornek.com", "b1", "en");
+    // Misafir bildirimi `checkOut`un icinde (burada sahte); ikinci kez gonderilmez.
+    expect(m.notify.notifyCheckOut).not.toHaveBeenCalled();
     expect(m.notify.notifyPartnerAdminAction).toHaveBeenCalledWith(
       expect.objectContaining({ bookingId: "b1", kind: "force_checked_out" }),
     );
-  });
-
-  it("e-postasi olmayan misafire yalniz push", async () => {
-    m.prisma.booking.findUnique.mockResolvedValue(booking("CHECKED_IN", { guest: null }));
-    await adminForceCheckOut("b1", ADMIN, { note: "misafir dukkana geldi" });
-    expect(m.notify.notifyCheckOut).not.toHaveBeenCalled();
-    expect(m.notify.pushGuestOnly).toHaveBeenCalledWith("b1", "checkOut", "en");
   });
 
   it("CHECKED_IN degilse invalid_status; aciklamasiz note_required", async () => {
