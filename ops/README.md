@@ -39,14 +39,23 @@ Log: `/opt/emanetci/logs/migrate.log`. `--apply` olmadan yalnızca planı yazar.
 
 **Migrasyon düşerse:** SSM betiği `set -e` ile orada durur, deploy kırmızı olur ve çalışan web
 konteyneri eski imajla trafiği taşımaya devam eder. Ama GHCR `latest` ve sunucudaki yerel
-`latest` artık yeni imajı gösteriyor: bir sonraki `up -d` (elle, `update.sh` ya da başka bir
-deploy) yeni kodu migrasyonsuz açar. Yapılacak: migrasyonu düzelten PR'ı merge etmek (ileri
+`latest` artık yeni imajı gösteriyor. `update.sh`, `restore.sh`, `vm-update.sh` ve sonraki CI
+deploy'u `up -d`'den önce `migrate.sh` koşturduğu için aynı migrasyonda durur; açıkta kalan
+yalnızca **çıplak `docker compose up -d`** (ör. nginx ayarından sonra elle): compose imaj
+kimliğinin değiştiğini görür, web'i yeni kodla migrasyonsuz açar. Migrasyon düzelene kadar
+elle `up -d` çalıştırma. Kalıcı çözüm (açık iş): deploy'u imaj digest'ine sabitleyip `latest`
+terfisini SSM başarısından sonraya almak. Yapılacak: migrasyonu düzelten PR'ı merge etmek (ileri
 yönde düzeltme). Acil geri dönüş gerekiyorsa sunucuda eski imajı geri etiketle:
 
 ```bash
 docker images ghcr.io/furkandogmus/emanetcim --digests            # önceki imajın ID'si
 docker tag <onceki-imaj-id> ghcr.io/furkandogmus/emanetcim:latest
 ```
+
+**Kolon silen/adlandıran migrasyon iki adımda gelir (expand/contract).** Migrasyon bittiği an
+ile `up -d`'nin konteyneri değiştirdiği an arasında (saniyeler, `start_period` ile 90 sn'ye
+kadar) eski kod yeni şemaya karşı trafik taşır. Önce kodu kolonu kullanmaz hale getiren deploy,
+sonraki PR'da kolonu düşüren migrasyon.
 
 Kısmen uygulanmış bir migrasyon `_prisma_migrations`'ta `failed` kalır; `prisma migrate
 resolve --rolled-back <ad>` ile işaretlenmeden sonraki `migrate deploy` çalışmaz (P3009).
