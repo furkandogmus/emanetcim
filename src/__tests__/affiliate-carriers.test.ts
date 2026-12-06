@@ -25,6 +25,7 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn().mockResolvedValue(true) 
 vi.mock("@/lib/get-ip", () => ({ getClientIp: vi.fn().mockResolvedValue("127.0.0.1") }));
 vi.mock("@/lib/db", () => ({
   default: {
+    user: { findUnique: vi.fn().mockResolvedValue(null) },
     shop: {
       findUnique: vi.fn().mockResolvedValue({
         id: "11111111-1111-4111-8111-111111111111",
@@ -63,9 +64,9 @@ vi.mock("@/lib/booking-server-price", () => ({
   validateBookingStayWindow: () => true,
 }));
 vi.mock("@/services/CheckoutDiscountService", () => ({
-  checkoutDiscountService: { claim: m.claim, preview: m.preview },
+  checkoutDiscountService: { select: m.claim, claim: m.claim, preview: m.preview },
 }));
-vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release } }));
+vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release }, CouponUnavailableError: class extends Error {} }));
 vi.mock("@/services/BookingService", () => ({
   bookingService: { findBookingByIdempotencyKey: vi.fn().mockResolvedValue(null), createInitialBooking: m.create },
 }));
@@ -116,8 +117,9 @@ const AFF_CLAIM = {
 beforeEach(() => {
   vi.clearAllMocks();
   m.claim.mockResolvedValue(AFF_CLAIM);
-  m.create.mockImplementation(async (d: { checkInTime: Date; checkOutTime: Date }) => ({
+  m.create.mockImplementation(async (d: { checkInTime: Date; checkOutTime: Date; totalPrice: number }) => ({
     id: "b1",
+    totalPrice: d.totalPrice,
     status: "APPROVED",
     qrCodeToken: "qr",
     guestEmail: null,
@@ -181,14 +183,14 @@ describe("web: cerez", () => {
     expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ totalPrice: 270, affiliateCode: "AHMET-EV" }));
   });
 
-  it("ekran toplami sunucu toplamindan farkliysa yazmaz, kupon hakkini geri verir", async () => {
+  it("ekran toplami sunucu toplamindan farkliysa yazmaz; kupon hakki hic alinmamis olur", async () => {
     m.auth.mockResolvedValue({ user: { id: "guest-1", role: "GUEST" } });
     m.cookie.mockImplementation((k: string) => (k === "bp_aff" ? { value: "AHMET-EV" } : undefined));
     m.claim.mockResolvedValue({ ...AFF_CLAIM, couponId: "c1" });
     const r = await createBookingAction({ ...input, expectedTotal: 250 });
     expect(r).toEqual({ success: false, error: "Errors.priceChanged" });
     expect(m.create).not.toHaveBeenCalled();
-    expect(m.release).toHaveBeenCalledWith("c1");
+    expect(m.release).not.toHaveBeenCalled();
   });
 
   it("cerez yoksa atif kodu gitmez", async () => {

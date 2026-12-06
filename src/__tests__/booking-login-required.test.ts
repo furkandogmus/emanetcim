@@ -23,7 +23,7 @@ vi.mock("@/lib/mobile-auth", () => ({
 }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/get-ip", () => ({ getClientIp: vi.fn().mockResolvedValue("127.0.0.1") }));
-vi.mock("@/lib/db", () => ({ default: { shop: { findUnique: m.shopFind } } }));
+vi.mock("@/lib/db", () => ({ default: { shop: { findUnique: m.shopFind }, user: { findUnique: vi.fn().mockResolvedValue(null) } } }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/services/ShopScheduleService", () => ({ loadScheduleParts: vi.fn().mockResolvedValue(new Map()) }));
 vi.mock("@/lib/stay-days", () => ({
@@ -45,9 +45,9 @@ vi.mock("@/lib/booking-server-price", () => ({
   validateBookingStayWindow: () => true,
 }));
 vi.mock("@/services/CheckoutDiscountService", () => ({
-  checkoutDiscountService: { claim: m.claim },
+  checkoutDiscountService: { select: m.claim, claim: m.claim },
 }));
-vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release } }));
+vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release }, CouponUnavailableError: class extends Error {} }));
 vi.mock("@/services/BookingService", () => ({
   bookingService: { findBookingByIdempotencyKey: vi.fn().mockResolvedValue(null), createInitialBooking: m.create },
 }));
@@ -152,7 +152,7 @@ describe("web createBookingAction: oturum kapisi", () => {
     );
   });
 
-  it("servis LOGIN_REQUIRED firlatirsa kupon hakki geri verilir, ayni anahtar ve kod doner", async () => {
+  it("servis LOGIN_REQUIRED firlatirsa ayni anahtar ve kod doner; kupon hakki transaction'la geri sarilir", async () => {
     m.auth.mockResolvedValue({ user: { id: "u1", email: null } });
     m.claim.mockResolvedValue({
       totalPrice: 270,
@@ -165,7 +165,9 @@ describe("web createBookingAction: oturum kapisi", () => {
     m.create.mockRejectedValue(new BookingLoginRequiredError());
     const res = await createBookingAction(input);
     expect(res).toEqual({ success: false, error: "Errors.loginRequired", code: "login_required" });
-    expect(m.release).toHaveBeenCalledWith("c1");
+    // Hak ayri yazimla alinmiyor; olusturmaya `claimCouponId` olarak gider.
+    expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ claimCouponId: "c1" }));
+    expect(m.release).not.toHaveBeenCalled();
   });
 });
 

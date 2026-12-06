@@ -94,13 +94,21 @@ describe("retryOnWriteConflict", () => {
 
 describe("Serializable islemler retry ile sarili", () => {
   it.each([
-    ["src/services/booking/create.ts", 1],
-    ["src/services/booking/lifecycle.ts", 1],
-  ])("%s icindeki %i islem sarili", (rel, adet) => {
+    // Olusturma READ COMMITTED + dukkan kilidi (gerekce create.ts); kilitlenme yine yeniden denenir.
+    ["src/services/booking/create.ts", 1, 0],
+    ["src/services/booking/lifecycle.ts", 1, 1],
+  ])("%s icindeki %i islem sarili", (rel, adet, serializableAdet) => {
     const src = stripComments(readFileSync(join(process.cwd(), rel), "utf-8"));
     const sarili = (src.match(/retryOnWriteConflict\(\(\) => prisma\.\$transaction\(/g) ?? []).length;
     const serializable = (src.match(/TransactionIsolationLevel\.Serializable/g) ?? []).length;
     expect(sarili, `${rel}: sarili islem sayisi`).toBe(adet);
-    expect(serializable, `${rel}: Serializable islem sayisi`).toBe(adet);
+    expect(serializable, `${rel}: Serializable islem sayisi`).toBe(serializableAdet);
+  });
+
+  it("olusturmada dukkan kilidi transaction'in ILK ifadesi", () => {
+    // READ COMMITTED'da kapasite sayimi kilitten SONRA gelmeli; once okunursa eski satir sayilir.
+    const src = stripComments(readFileSync(join(process.cwd(), "src/services/booking/create.ts"), "utf-8"));
+    expect(src).toMatch(/async \(tx\) => \{\s*await tx\.\$executeRaw`SELECT 1 FROM "Shop" WHERE id = \$\{data\.shopId\} FOR UPDATE`/);
+    expect(src).toContain("TransactionIsolationLevel.ReadCommitted");
   });
 });

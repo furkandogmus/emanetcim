@@ -34,6 +34,7 @@ import {
 import type { CreateInitialBookingInput, TxClient } from '@/services/BookingService';
 import type { BookingSource } from '@/lib/booking-source';
 import { affiliateService } from '@/services/AffiliateService';
+import { claimCouponWithinTx } from '@/services/CouponService';
 
 /**
  * Araci atfi: kod burada yeniden dogrulanir (tasiyicinin verdigi kod ACTIVE
@@ -178,7 +179,14 @@ export async function createInitialBooking(data: CreateInitialBookingInput): Pro
       data.idempotencyKey &&
       e instanceof Prisma.PrismaClientKnownRequestError &&
       e.code === 'P2002' &&
-      JSON.stringify(e.meta?.target ?? '').includes('idempotencyKey')
+      /*
+        Prisma 7 surucu adaptoru kisit adini `meta.target`ta DEGIL
+        `meta.driverAdapterError.cause.constraint.index`te verir
+        (`Booking_guestId_idempotencyKey_key`); yalniz `target`a bakan eski kosul
+        hic eslesmiyor, kaybeden istek ham 500 aliyordu (gercek Postgres'te
+        olculdu, 2026-12-06). Tum `meta` taranir: iki bicim de yakalanir.
+      */
+      JSON.stringify(e.meta ?? {}).includes('idempotencyKey')
     ) {
       const existing = await findBookingByIdempotencyKey(data.guestId, data.idempotencyKey);
       if (existing) throw new BookingIdempotentReplayError(existing);
@@ -264,9 +272,15 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
   const newBags = totalBagCount(data.bagCountS, data.bagCountM, data.bagCountXl);
 
   /*
-    CAKISMADA YENIDEN DENENIR. `Serializable` bu hatayi URETMEK uzere
-    tasarlanmistir ve cagirandan yeniden denemesini bekler -- Postgres'in kendi
-    mesaji da "please retry" diyor. Olcum ve gerekce `@/lib/tx-retry`de.
+    KILIT + READ COMMITTED (2026-12-06; once `Serializable`di). Kapasiteye yer
+    ekleyen her yazim (olusturma, degistirme, valiz duzeltmesi) once dukkan
+    satirini `FOR UPDATE` ile kilitler; kilit ILK ifade, yani sonraki sayim
+    kilidi birakan islemin kaydini gorur. Kupon hakki ayni islemde alininca
+    `Serializable` ayni kupon satirini guncelleyen her es zamanli istegi 40001
+    ile dusuruyordu (eski anlik goruntu): gercek Postgres'te 10 istekte bes
+    deneme yetmedi. READ COMMITTED'da `UPDATE ... WHERE usedCount < maxUses`
+    kilidi bekleyip kosulu taze satirda yeniden degerlendirir. Kilitlenmeye
+    karsi yeniden deneme duruyor (`@/lib/tx-retry`).
   */
   const affiliate = walkIn
     ? { affiliateId: null, affiliateCommissionRate: null, affiliateGuestDiscountRate: null, affiliateDiscountAmount: 0 }
@@ -278,11 +292,11 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
     : { actorId: data.guestId, actorRole: 'GUEST' as const };
   const booking = await retryOnWriteConflict(() => prisma.$transaction(
     async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${data.shopId} FOR UPDATE`;
       const shop = await tx.shop.findUnique({ where: { id: data.shopId } });
       if (!shop) {
         throw new Error('Dükkan bulunamadı.');
       }
-      await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${data.shopId} FOR UPDATE`;
 
       const unitPrice =
         typeof data.unitPrice === 'number' && Number.isFinite(data.unitPrice)
@@ -302,6 +316,9 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
         newBags,
         undefined
       );
+
+      // Kapasite onaylandiktan SONRA: dolu dukkan icin kupon hakki hic alinmaz.
+      if (data.claimCouponId && !walkIn) await claimCouponWithinTx(tx, data.claimCouponId);
 
       const referralDiscountAmount =
         typeof data.referralDiscountAmount === 'number' && Number.isFinite(data.referralDiscountAmount)
@@ -364,7 +381,7 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
         data: { qrCodeToken },
       });
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
   ), { label: "createInitialBooking" });
 
   /*

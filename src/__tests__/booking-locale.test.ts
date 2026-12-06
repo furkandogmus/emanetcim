@@ -85,7 +85,8 @@ describe("dil rezervasyona yaziliyor", () => {
   });
 
   it("her iki tasiyici da dolduruyor", () => {
-    expect(oku("src/actions/booking.ts"), "web action").toContain("locale: await getLocale()");
+    expect(oku("src/actions/booking.ts"), "web action").toContain("const locale = await getLocale()");
+    expect(oku("src/services/booking/guest-checkout.ts"), "ortak govde").toContain("locale: input.locale");
     expect(oku("src/app/api/mobile/checkout/intent/route.ts"), "mobil uc").toContain(
       "resolveRequestLocale(req.headers.get(\"accept-language\"))",
     );

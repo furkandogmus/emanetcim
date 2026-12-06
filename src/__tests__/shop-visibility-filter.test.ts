@@ -47,8 +47,8 @@ const GUEST_FACING = [
 
 /** Rezervasyon acan yollar: `isTest` ve `isPrelaunch` disarida kalmali. */
 const BOOKING_PATHS = [
-  "src/actions/booking.ts",
-  "src/app/api/mobile/checkout/intent/route.ts",
+  // Web action ve mobil uc ikisi de bu govdeyi cagirir (2026-12-06).
+  "src/services/booking/guest-checkout.ts",
 ];
 
 describe("dukkan gorunurluk filtresi cagri yerlerinde uygulaniyor", () => {

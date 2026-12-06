@@ -1,34 +1,25 @@
 "use server";
 
 import { bookingService } from "@/services/BookingService";
+import type { BookingRejectionCode } from "@/services/booking/errors";
 import {
-  BookingRejectedError,
-  type BookingRejectionCode,
-} from "@/services/booking/errors";
-import { notificationService } from "@/services/NotificationService";
+  createGuestBooking,
+  IDEMPOTENCY_KEY_PATTERN,
+  type GuestCheckoutRejection,
+} from "@/services/booking/guest-checkout";
 import prisma from "@/lib/db";
 import { actionErrorKey } from "@/lib/action-error";
 import { revalidatePathAllLocales } from "@/lib/revalidate-locales";
-import {
-  bagCountsFitRules,
-  computeAuthoritativeCheckoutTotals,
-  validateBookingStayWindow,
-} from "@/lib/booking-server-price";
+import { validateBookingStayWindow } from "@/lib/booking-server-price";
 import { getPricingRules } from "@/lib/platform-settings";
-import { moneyToNumber } from "@/lib/money";
-import { BookingStatus } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/get-ip";
-import { analyticsService } from "@/services/AnalyticsService";
 import { resolveServerSessionId } from "@/lib/analytics-server";
 import { getLocale } from "next-intl/server";
 import logger from "@/lib/logger";
-import { couponService } from "@/services/CouponService";
-import { checkoutDiscountService } from "@/services/CheckoutDiscountService";
 import { AFFILIATE_COOKIE } from "@/services/AffiliateService";
 import { POSTER_COOKIE, verifyPosterAttribution } from "@/lib/booking-source";
-import { bookingSourceService } from "@/services/BookingSourceService";
 import { requireUser, actionSession } from "@/lib/action-auth";
 import { canGuestSelfCancel } from "@/services/booking/access";
 import { guestCancelOptions } from "@/lib/booking-closure";
@@ -42,8 +33,9 @@ export type CreateBookingInput = {
   bagCountS: number;
   bagCountM: number;
   bagCountXl: number;
-  unitPrice: number;
-  totalPrice: number;
+  /** Istemcinin hesabi; YOK SAYILIR, tutar sunucuda yeniden hesaplanir. */
+  unitPrice?: number;
+  totalPrice?: number;
   insuranceFee?: number;
   checkInTime: Date;
   checkOutTime: Date;
@@ -51,11 +43,22 @@ export type CreateBookingInput = {
   referralCode?: string;
   /** Sunucu onizlemesinin gosterdigi toplam; verilirse ayrisan tutarla rezervasyon yazilmaz. */
   expectedTotal?: number;
+  /** Istege bagli tekrar-deneme anahtari (mobil `Idempotency-Key` ile ayni kural). */
+  idempotencyKey?: string;
+};
+
+/** Servis reddinin cevirisi; `CAPACITY_EXCEEDED` vb. `BOOKING_REJECTION_TO_KEY`ten. */
+const CHECKOUT_REJECTION_TO_KEY: Record<Exclude<GuestCheckoutRejection, BookingRejectionCode>, string> = {
+  SHOP_NOT_FOUND: "Errors.shopNotFound",
+  SHOP_CLOSED_AT_TIME: "Errors.shopClosedOnDate",
+  NO_BAGS: "Errors.invalidData",
+  PRICE_CHANGED: "Errors.priceChanged",
 };
 
 /**
- * Rezervasyon Talebi (Yeni Akış).
- * Artık doğrudan ödeme alınmıyor, esnaf onayına (WAITING_APPROVAL) düşüyor.
+ * Rezervasyon (dogrudan APPROVED, esnaf onayi beklenmez). Govde
+ * `createGuestBooking`te, mobil `checkout/intent` ile ortak; burada oturum,
+ * hiz siniri, cerezler ve hata anahtari.
  */
 export async function createBookingAction(data: CreateBookingInput) {
   await headers();
@@ -65,11 +68,7 @@ export async function createBookingAction(data: CreateBookingInput) {
     return { success: false as const, error: "Errors.tooManyRequests" };
   }
 
-  /*
-    Yeni rezervasyon yalnizca hesapla (2026-11-23). Kapi kupon/kapasite isinden
-    ONCE; asil kapi serviste (`LOGIN_REQUIRED`). `code` istemcinin giris
-    penceresini acmasi icin sabit.
-  */
+  // Yeni rezervasyon yalnizca hesapla (2026-11-23); `code` istemcinin giris penceresini acar.
   const session = await actionSession();
   const userId = session?.user?.id;
   if (!userId) {
@@ -81,204 +80,68 @@ export async function createBookingAction(data: CreateBookingInput) {
     return { success: false as const, error: "Errors.tooManyRequests" };
   }
 
-  const pricingRules = await getPricingRules();
-  const shop = await prisma.shop.findUnique({
-    where: { id: data.shopId },
-    /*
-      DAR SECIM (2026-08-31): `owner: true` tam `User` satirini getiriyordu
-      (`passwordHash` ve MB'lik base64 `image` dahil); bu akisin okudugu tek
-      alan `shop.owner.phone` -- esnafa gonderilen bildirim icin.
-    */
-    include: { owner: { select: { id: true, phone: true, email: true, name: true } } },
-  });
-
-  /*
-    ISLETILME KONTROLU (2026-08-31'de siklastirildi).
-
-    Onceki kosul yalnizca `!shop.isActive` idi. `PUBLIC_SHOP_FILTER` /
-    `OPERATING_SHOP_FILTER` bu soruyu ikiye ayirmis ve gerekcesini
-    `public-shop-filter.ts`e yazmisti:
-
-      "misafire gosterilsin mi?"  -> PUBLIC_SHOP_FILTER   (prelaunch DAHIL)
-      "burada is yapiliyor mu?"   -> OPERATING_SHOP_FILTER (prelaunch HARIC)
-
-    Rezervasyon ikinci sorunun yaniti. Tek basina `isActive`e bakmak iki seyi
-    birden kaciriyordu:
-
-      - TEST dukkanlari (`isTest: true`) rezervasyon alabiliyordu; "test kaydi
-        kamuya HIC gorunmez" kurali para yolunda deliniyordu.
-      - TALEP TESTI noktalari (`isPrelaunch: true`) rezervasyon alabiliyordu --
-        oysa ayni dosya "slot uretilmez, rezervasyon ALINMAZ" diyor. Bu
-        noktalarda slot hic uretilmedigi icin misafir, arkasinda hicbir
-        kapasitesi olmayan bir yere odeme yapmis olurdu.
-
-    Kural artik dosyanin kendi tanimindan geliyor, elle yazilmis tek bir
-    bayraktan degil.
-  */
-  if (!shop || !shop.isActive || shop.isTest || shop.isPrelaunch) {
-    return { success: false as const, error: "Errors.shopNotFound" };
-  }
-
-  /*
-    Tarih doğrulamaları burada TEKRARLANMIYOR: `createInitialBooking` ikisini de
-    yapıyor ve tipli hata fırlatıyor (`BookingWindowInvalidError` /
-    `BookingHolidayError`). Aşağıdaki `catch` onları kullanıcıya görünen anahtara
-    çeviriyor. Eskiden pencere kontrolü iki yerde, tatil kontrolü ise YALNIZCA
-    burada vardı — mobil uç tatilde rezervasyona izin veriyordu.
-  */
-
-  /*
-    Kirpilacak sayi (negatif, kesirli, sinir ustu) ve sifir valiz kupon alinmadan
-    reddedilir: kupon hakki almak geri verilmezse `maxUses` tukenir.
-  */
-  if (
-    !bagCountsFitRules(data, pricingRules.maxBagsPerSlot) ||
-    data.bagCountS + data.bagCountM + data.bagCountXl < 1
-  ) {
+  const idempotencyKey = data.idempotencyKey?.trim() || undefined;
+  if (idempotencyKey && !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)) {
     return { success: false as const, error: "Errors.invalidData" };
   }
 
-  const authTotals = computeAuthoritativeCheckoutTotals(
-    moneyToNumber(shop.pricePerDay),
-    data.bagCountS,
-    data.bagCountM,
-    data.bagCountXl,
-    data.checkInTime,
-    data.checkOutTime,
-    pricingRules
-  );
-
-  /*
-    Indirim secimi `CheckoutDiscountService`te (mobil ile ayni kural): tek
-    indirim; kupon hakki rezervasyondan ONCE atomik alinir ve olusturma
-    basarisiz olursa asagidaki `catch` geri verir. Araci kodu `/r/<kod>`
-    linkinin biraktigi cerezden okunur; atfi servis yeniden dogrular.
-  */
   const cookieStore = await cookies();
-  const affiliateCode = cookieStore.get(AFFILIATE_COOKIE)?.value ?? null;
-  // Afis atfi yalnizca istatistik; imza + pencere + dukkan dogrulanir, fiyati etkilemez.
-  const posterShopId = await bookingSourceService.resolvePosterShop(
-    verifyPosterAttribution(cookieStore.get(POSTER_COOKIE)?.value),
-  );
-  const discounts = await checkoutDiscountService.claim({
-    subtotal: authTotals.subtotalBeforeCoupon,
-    couponCode: data.couponCode,
-    referralCode: data.referralCode,
-    affiliateCode,
-    guest: { userId },
-  });
-  const totalPrice = discounts.totalPrice;
-  const appliedCouponId = discounts.couponId;
-
-  /*
-    Ekran toplami sunucudan geldiyse (araci cerezi, `previewAffiliateCheckoutAction`)
-    ve hesaplanan tutar farkliysa YAZILMAZ -- mobilin 409 `price_changed` kurali.
-    Misafir gordugunden farkli bir tutara onay vermis olmasin.
-  */
-  if (data.expectedTotal !== undefined && Math.abs(data.expectedTotal - totalPrice) > 0.005) {
-    if (appliedCouponId) await couponService.release(appliedCouponId);
-    return { success: false as const, error: "Errors.priceChanged" };
-  }
-
-  /*
-    Tip ACIK yaziliyor: `booking` try icinde atanip asagidaki `.catch` kapaniclarinda
-    okunuyor; cikarim orada `any`e dusuyordu.
-  */
-  let booking: Awaited<ReturnType<typeof bookingService.createInitialBooking>>;
+  const locale = await getLocale();
+  let result: Awaited<ReturnType<typeof createGuestBooking>>;
   try {
-    booking = await bookingService.createInitialBooking({
-      guestId: userId,
+    result = await createGuestBooking({
+      carrier: "web",
+      guest: { id: userId, email: session?.user?.email ?? null },
       shopId: data.shopId,
-      totalPrice,
-      bagCountS: authTotals.bagCountS,
-      bagCountM: authTotals.bagCountM,
-      bagCountXl: authTotals.bagCountXl,
       checkInTime: data.checkInTime,
       checkOutTime: data.checkOutTime,
-      unitPrice: authTotals.unitPrice,
-      insuranceFee: authTotals.insuranceFee,
-      referralDiscountAmount: discounts.referralDiscountAmount,
-      referredByCode: discounts.referredByCode,
-      couponDiscountAmount: discounts.couponDiscountAmount,
-      couponCode: discounts.couponCode,
-      affiliateCode: discounts.affiliateCode,
-      affiliateDiscountAmount: discounts.affiliateDiscountAmount,
-      // Misafirin dili: rota zaten `[locale]` tasiyor, bildirimler bunu okur.
-      locale: await getLocale(),
-      /*
-        Doğrudan APPROVED: esnaf onayı beklenmez. Eskiden rezervasyon `PENDING`
-        yaratılıp hemen ardından ham `booking.update` ile APPROVED yapılıyordu;
-        iki adım arasında süreç ölürse rezervasyon kalıcı `PENDING` kalıyordu.
-        Durum artık yaratılışla aynı transaction'da; denetim izini de servis yazar.
-      */
-      initialStatus: BookingStatus.APPROVED,
-      source: posterShopId ? "poster" : "web",
-      sourceShopId: posterShopId,
+      bagCountS: data.bagCountS,
+      bagCountM: data.bagCountM,
+      bagCountXl: data.bagCountXl,
+      couponCode: data.couponCode,
+      referralCode: data.referralCode,
+      // Araci kodu `/r/<kod>` linkinin biraktigi cerezden; atfi servis yeniden dogrular.
+      affiliateCode: cookieStore.get(AFFILIATE_COOKIE)?.value ?? null,
+      expectedTotal: data.expectedTotal,
+      idempotencyKey,
+      locale,
+      // Afis atfi yalnizca istatistik; imza + pencere burada, dukkan serviste dogrulanir.
+      posterShopId: verifyPosterAttribution(cookieStore.get(POSTER_COOKIE)?.value),
+      analyticsSessionId: await resolveServerSessionId(userId),
     });
+  } catch (e: unknown) {
+    logger.error({ err: e, shopId: data.shopId }, "create_booking_action_failed");
+    return { success: false as const, error: "Errors.generic" };
+  }
 
-    // Misafire onay e-postası (hesabin e-postasi; telefonla acilmis hesapta yok)
-    const recipientEmail = session?.user?.email;
-    if (recipientEmail) {
-      const locale = await getLocale();
-      void notificationService
-        .notifyBookingSuccess(recipientEmail, booking.id, totalPrice, locale)
-        .catch((err) =>
-          logger.error({ err, bookingId: booking.id }, "notify_booking_success_failed"),
-        );
-    }
+  if (!result.ok) {
+    const code = result.code;
+    return {
+      success: false as const,
+      /*
+        Kod tasinir, metin degil: servis cumlesi Japonca arayuzde Turkce
+        gorunurdu (`CheckoutClient` anahtar olmayan degeri aynen basar).
+      */
+      error: code in CHECKOUT_REJECTION_TO_KEY
+        ? CHECKOUT_REJECTION_TO_KEY[code as keyof typeof CHECKOUT_REJECTION_TO_KEY]
+        : BOOKING_REJECTION_TO_KEY[code as BookingRejectionCode],
+      ...(code === "LOGIN_REQUIRED" ? { code: "login_required" as const } : {}),
+    };
+  }
 
-    // Esnafa bildirim gönder (Yeni Rezervasyon)
-    void notificationService
-      .notifyPartnerAndAdminsForNewPaidBooking({
-        bookingId: booking.id,
-        shopName: shop.name,
-        partnerPhone: shop.owner.phone,
-        totalPrice,
-      })
-      .catch((err) =>
-        logger.error({ err, bookingId: booking.id }, "notify_partner_admins_failed"),
-      );
-
+  if (!result.replay) {
     revalidatePathAllLocales("/bookings");
     revalidatePathAllLocales("/search");
     // Bir okutma bir rezervasyon: atif sonraki rezervasyona tasinmaz.
-    if (posterShopId) cookieStore.delete(POSTER_COOKIE);
-
-    analyticsService.track({
-      name: "booking_created",
-      sessionId: await resolveServerSessionId(userId),
-      userId,
-      metadata: { shopId: data.shopId, source: "web" },
-    });
-
-    return {
-      success: true as const,
-      bookingId: booking.id,
-      qrCodeToken: booking.qrCodeToken,
-      status: "APPROVED",
-    };
-  } catch (e: unknown) {
-    // Booking oluşturulamadıysa, önceden atomik olarak alınmış kupon hakkı iade edilir.
-    if (appliedCouponId) {
-      await couponService.release(appliedCouponId);
-    }
-    /*
-      Servisin REDDETME sebepleri tipli; metin DEĞİL kod taşınıyor. Eskiden burada
-      `e.message` dönüyordu ve servis Türkçe cümle üretiyordu ("...kalan: 3 valiz,
-      talep: 5"); `CheckoutClient` anahtar olmayan her değeri ekrana aynen bastığı
-      için Japonca arayüzdeki misafir Türkçe hata okuyordu.
-    */
-    if (e instanceof BookingRejectedError) {
-      return {
-        success: false as const,
-        error: BOOKING_REJECTION_TO_KEY[e.code],
-        // Erken donusle ayni sozlesme: istemci giris penceresini `code`dan acar.
-        ...(e.code === "LOGIN_REQUIRED" ? { code: "login_required" as const } : {}),
-      };
-    }
-    console.error("createBookingAction", e);
-    return { success: false as const, error: "Errors.generic" };
+    if (result.posterAttributed) cookieStore.delete(POSTER_COOKIE);
   }
+
+  return {
+    success: true as const,
+    bookingId: result.booking.id,
+    qrCodeToken: result.booking.qrCodeToken,
+    status: result.booking.status,
+  };
 }
 
 export type ModifyBookingActionInput = {

@@ -23,7 +23,7 @@ vi.mock("@/lib/mobile-auth", () => ({
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn().mockResolvedValue(true) }));
 vi.mock("@/lib/get-ip", () => ({ getClientIp: vi.fn().mockResolvedValue("127.0.0.1") }));
 vi.mock("@/lib/db", () => ({
-  default: { shop: { findUnique: m.shopFind }, booking: { findUnique: vi.fn() }, $transaction: vi.fn() },
+  default: { shop: { findUnique: m.shopFind }, user: { findUnique: vi.fn().mockResolvedValue(null) }, booking: { findUnique: vi.fn() }, $transaction: vi.fn() },
 }));
 vi.mock("@/lib/logger", () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/services/ShopScheduleService", () => ({
@@ -38,8 +38,8 @@ vi.mock("@/lib/platform-settings", async () => {
   const { DEFAULT_PRICING_RULES } = await import("@/lib/pricing-rules");
   return { getPricingRules: vi.fn().mockResolvedValue({ ...DEFAULT_PRICING_RULES, maxBagsPerSlot: 50 }) };
 });
-vi.mock("@/services/CheckoutDiscountService", () => ({ checkoutDiscountService: { claim: m.claim } }));
-vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release } }));
+vi.mock("@/services/CheckoutDiscountService", () => ({ checkoutDiscountService: { select: m.claim, claim: m.claim } }));
+vi.mock("@/services/CouponService", () => ({ couponService: { release: m.release }, CouponUnavailableError: class extends Error {} }));
 vi.mock("@/services/BookingService", () => ({
   bookingService: { findBookingByIdempotencyKey: vi.fn().mockResolvedValue(null), createInitialBooking: m.create },
 }));
@@ -132,7 +132,7 @@ describe("web createBookingAction", () => {
     expect(m.create).not.toHaveBeenCalled();
   });
 
-  it("kupon alindiktan sonraki erken donus hakki geri verir", async () => {
+  it("tutar ayrisinca hak hic alinmaz (2026-12-06'dan beri hak rezervasyon transaction'inda)", async () => {
     m.claim.mockResolvedValueOnce({
       totalPrice: 1,
       couponId: "c1",
@@ -142,7 +142,8 @@ describe("web createBookingAction", () => {
     });
     const res = await createBookingAction({ ...input, couponCode: "YAZ10", expectedTotal: 999 });
     expect(res).toEqual({ success: false, error: "Errors.priceChanged" });
-    expect(m.release).toHaveBeenCalledWith("c1");
+    expect(m.create).not.toHaveBeenCalled();
+    expect(m.release).not.toHaveBeenCalled();
   });
 
   it("servise fiyatlanan sayilar gider", async () => {

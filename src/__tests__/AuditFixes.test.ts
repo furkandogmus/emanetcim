@@ -101,113 +101,50 @@ vi.mock("@/services/ReviewService", () => ({
 describe("Audit Fix #1: Coupon usedCount Increment", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("should increment coupon usedCount after successful booking", async () => {
-    mockAuth.mockResolvedValue({ user: { id: "guest-1", role: "GUEST" } });
-    mockPrisma.shop.findUnique.mockResolvedValue({
-      id: "shop-1",
-      isActive: true,
-      pricePerDay: 50,
-      owner: { phone: "555" },
-    });
-    mockPrisma.coupon.findUnique.mockResolvedValue({
-      id: "coupon-1",
-      code: "TEST10",
-      isActive: true,
-      expiresAt: null,
-      maxUses: 1,
-      usedCount: 0,
-      isPercent: false,
-      discount: 10,
-      minPrice: null,
-    });
-    mockBookingService.createInitialBooking.mockResolvedValue({
-      id: "b1",
-      qrCodeToken: "tok",
-    });
-    mockPrisma.booking.update.mockResolvedValue({});
-    mockPrisma.user.findUnique.mockResolvedValue(null);
-    mockPrisma.coupon.update.mockResolvedValue({});
-    mockPrisma.coupon.updateMany.mockResolvedValue({ count: 1 });
-
-    const { createBookingAction } = await import("@/actions/booking");
-    const checkIn = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const checkOut = new Date(Date.now() + 48 * 60 * 60 * 1000);
-
-    await createBookingAction({
-      shopId: "shop-1",
-      bagCountS: 1,
-      bagCountM: 0,
-      bagCountXl: 0,
-      unitPrice: 50,
-      totalPrice: 50,
-      checkInTime: checkIn,
-      checkOutTime: checkOut,
-      couponCode: "TEST10",
-    });
-
-    expect(mockPrisma.coupon.updateMany).toHaveBeenCalledWith({
-      where: { id: "coupon-1", usedCount: { lt: 1 } },
-      data: { usedCount: { increment: 1 } },
-    });
+  /*
+    2026-12-06: hak artik rezervasyon transaction'inda aliniyor
+    (`claimCouponWithinTx`); ayri `updateMany` + `catch`te geri verme kalkti.
+    Carrier akisi `mobile-checkout-idempotency.test.ts`, gercek Postgres yarisi
+    `booking-concurrency.integration.test.ts`.
+  */
+  it("transaction icinde kota kosuluyla tek ifadede artirir", async () => {
+    const { claimCouponWithinTx } = await vi.importActual<typeof import("@/services/CouponService")>(
+      "@/services/CouponService",
+    );
+    const tx = { $executeRaw: vi.fn().mockResolvedValue(1) };
+    await claimCouponWithinTx(tx as any, "coupon-1");
+    const sql = (tx.$executeRaw.mock.calls[0][0] as string[]).join("?");
+    expect(sql).toMatch(/"usedCount" = "usedCount" \+ 1/);
+    expect(sql).toMatch(/"maxUses" IS NULL OR "usedCount" < "maxUses"/);
+    expect(sql).toMatch(/"isActive" = true/);
   });
 
-  it("does not discount the booking when the quota claim loses the race (BULGU 9.1)", async () => {
-    // bkz. 2026-08-23 kod taramasi (docs/KOD_TARAMA_2026-08-23.md, git gecmisinde): kota kontrolü artık booking oluşmadan ÖNCE,
-    // atomik `updateMany` ile yapılıyor. Kota doluysa (count: 0) indirim hiç
-    // uygulanmamalı — booking, kuponsuz haliyle aynı tam fiyattan oluşmalı.
-    mockAuth.mockResolvedValue({ user: { id: "guest-1", role: "GUEST" } });
-    mockPrisma.shop.findUnique.mockResolvedValue({
-      id: "shop-1",
-      isActive: true,
-      pricePerDay: 50,
-      owner: { phone: "555" },
-    });
-    mockBookingService.createInitialBooking.mockResolvedValue({
-      id: "b1",
-      qrCodeToken: "tok",
-    });
-    mockPrisma.booking.update.mockResolvedValue({});
-    mockPrisma.user.findUnique.mockResolvedValue(null);
+  it("kota yarisi kaybedilirse (0 satir) firlatir: rezervasyon da yazilmaz (BULGU 9.1)", async () => {
+    const { claimCouponWithinTx, CouponUnavailableError } = await vi.importActual<
+      typeof import("@/services/CouponService")
+    >("@/services/CouponService");
+    const tx = { $executeRaw: vi.fn().mockResolvedValue(0) };
+    await expect(claimCouponWithinTx(tx as any, "coupon-1")).rejects.toBeInstanceOf(CouponUnavailableError);
+  });
 
-    const { createBookingAction } = await import("@/actions/booking");
-    const checkIn = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const checkOut = new Date(Date.now() + 48 * 60 * 60 * 1000);
-    const baseInput = {
-      shopId: "shop-1",
-      bagCountS: 1,
-      bagCountM: 0,
-      bagCountXl: 0,
-      unitPrice: 50,
-      totalPrice: 50,
-      checkInTime: checkIn,
-      checkOutTime: checkOut,
-    };
-
-    // 1) Kuponsuz referans fiyat
-    await createBookingAction(baseInput);
-    const baselineTotalPrice =
-      mockBookingService.createInitialBooking.mock.calls[0][0].totalPrice;
-
-    // 2) Aynı fiyat, ama kupon kotası yarışı kaybetmiş (count: 0) gibi kur
-    mockPrisma.coupon.findUnique.mockResolvedValue({
-      id: "coupon-1",
-      code: "TEST10",
-      isActive: true,
-      expiresAt: null,
-      maxUses: 1,
-      usedCount: 0, // eski (stale) okuma hâlâ kota var gibi görünüyor
-      isPercent: false,
-      discount: 10,
-      minPrice: null,
-    });
-    mockPrisma.coupon.updateMany.mockResolvedValue({ count: 0 }); // yarışı kaybetti
-
-    await createBookingAction({ ...baseInput, couponCode: "TEST10" });
-
-    expect(mockPrisma.coupon.update).not.toHaveBeenCalled();
-    expect(mockBookingService.createInitialBooking).toHaveBeenLastCalledWith(
-      expect.objectContaining({ totalPrice: baselineTotalPrice }),
+  it("hazirlik kotasi dolmus kuponu secmez", async () => {
+    const { prepareCouponClaim } = await vi.importActual<typeof import("@/services/CouponService")>(
+      "@/services/CouponService",
     );
+    const coupon = {
+      id: "coupon-1", code: "TEST10", isActive: true, expiresAt: null,
+      maxUses: 1, usedCount: 1, isPercent: false, discount: 10, minPrice: null,
+    };
+    mockPrisma.coupon.findUnique.mockResolvedValue(coupon);
+    expect(await prepareCouponClaim("test10", 50)).toEqual({ ok: false });
+    mockPrisma.coupon.findUnique.mockResolvedValue({ ...coupon, usedCount: 0 });
+    expect(await prepareCouponClaim("test10", 50)).toEqual({
+      ok: true,
+      claimed: { couponId: "coupon-1", totalPrice: 40, code: "TEST10", discountAmount: 10 },
+    });
+    // Hazirlik yazmaz.
+    expect(mockPrisma.coupon.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.coupon.update).not.toHaveBeenCalled();
   });
 });
 
