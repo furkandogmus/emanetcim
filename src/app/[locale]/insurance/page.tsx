@@ -25,7 +25,9 @@ export async function generateMetadata({
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Insurance" });
   const title = t("title");
-  const description = t("subtitle");
+  // Guvence kapaliyken arama sonucu "uygulanir" demesin; sayfadaki bantla ayni gercegi soyler.
+  const insuranceEnabled = isInsuranceEnabled(await getPricingRulesForStaticRender());
+  const description = insuranceEnabled ? t("subtitle") : t("subtitleInactive");
   return {
     title,
     description,
@@ -98,11 +100,13 @@ export default async function InsurancePage({
             {t("heroTitle2")}
           </h1>
           <p className="mt-4 text-sm leading-relaxed text-gray-500 max-w-md">
-            {t("subtitle")}
+            {insuranceEnabled ? t("subtitle") : t("subtitleInactive")}
           </p>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">
-            <ShieldCheck size={14} /> {t("thresholdTitle")}
-          </div>
+          {insuranceEnabled ? (
+            <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700">
+              <ShieldCheck size={14} /> {t("thresholdTitle")}
+            </div>
+          ) : null}
         </div>
         <div className="rounded-3xl bg-gradient-to-br from-slate-700 via-slate-800 to-gray-900 p-8 min-h-[270px] shadow-2xl">
           <div className="h-full rounded-2xl border border-white/10 bg-white/5 backdrop-blur p-6 flex flex-col justify-between">

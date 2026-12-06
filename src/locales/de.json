@@ -1679,7 +1679,7 @@
     "q7": "Gibt es Gepäckgrößen?",
     "a7": "Ja. Wir nutzen S-, M- und XL-Slots mit unterschiedlichen Tagespreisen. Wählen Sie die passende Größe. Sehr große oder ungewöhnliche Gegenstände können eine Shop-Freigabe erfordern — fragen Sie vor der Buchung den Support.",
     "q8": "Akzeptieren Sie Bargeld?",
-    "a8": "Nein. Nur Online-Kartenzahlung (und künftig Wallet-Optionen). So bleibt eine klare Zahlungsspur und es passt zu den Plattform-Schutzregeln.",
+    "a8": "Nein. Nur Online-Kartenzahlung (und künftig Wallet-Optionen). So bleibt eine klare Zahlungsspur.",
     "a8Onsite": "Ja. Sie bezahlen im Geschäft, in dem Sie Ihr Gepäck abgeben, bar oder am Kartenterminal des Geschäfts.",
     "a2Onsite": "Sie können jederzeit bis zur Gepäckabgabe kostenlos stornieren. Da im Geschäft bezahlt wird, entstehen Ihnen bei einer Stornierung keine Kosten. Nach der Abgabe ist keine Stornierung mehr möglich.",
     "a3Onsite": "Sie zahlen im Geschäft, in dem Sie Ihr Gepäck abgeben — bar oder am Kartenterminal des Partners. Bei der Buchung werden keine Kartendaten abgefragt. Online-Zahlung folgt in Kürze; wir informieren Sie auf der Website."
@@ -1737,6 +1737,7 @@
   "Insurance": {
     "title": "Gepäckschutz",
     "subtitle": "Reisen Sie unbeschwert. BagajPark-Buchungen beinhalten gemäß den Plattformbedingungen einen Schutz pro Gepäckstück.",
+    "subtitleInactive": "Der Plattformschutz ist noch nicht aktiv. Diese Seite beschreibt den Umfang, der nach dem Start gilt, sowie das Übergabeprotokoll und das Streitverfahren, die schon heute funktionieren.",
     "badge": "SICHERHEITSEXZELLENZ",
     "heroTitle": "Transit-Vertrauens-",
     "heroTitle2": "garantie",

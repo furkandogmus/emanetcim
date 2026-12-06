@@ -1679,7 +1679,7 @@
     "q7": "Y a-t-il des tailles de bagages ?",
     "a7": "Oui. Formats S, M et XL avec tarifs journaliers différents. Les objets très volumineux peuvent nécessiter une validation — contactez le support avant réservation.",
     "q8": "Acceptez-vous les espèces ?",
-    "a8": "Non. Paiement carte en ligne uniquement (et portefeuilles numériques à venir), pour une traçabilité claire et les règles de protection de la plateforme.",
+    "a8": "Non. Paiement carte en ligne uniquement (et portefeuilles numériques à venir), pour une traçabilité claire des paiements.",
     "a8Onsite": "Oui. Vous payez dans le commerce où vous déposez vos bagages, en espèces ou sur le terminal de carte du commerçant.",
     "a2Onsite": "Vous pouvez annuler gratuitement à tout moment jusqu'au dépôt de vos bagages. Le paiement étant effectué sur place, une annulation ne vous coûte rien. Après le dépôt, la réservation ne peut plus être annulée.",
     "a3Onsite": "Vous payez dans le commerce où vous déposez vos bagages — en espèces ou sur le terminal de carte du partenaire. Aucune donnée bancaire n'est demandée à la réservation. Le paiement en ligne arrive bientôt ; nous l'annoncerons sur le site."
@@ -1737,6 +1737,7 @@
   "Insurance": {
     "title": "Protection des Bagages",
     "subtitle": "Voyagez léger, l'esprit tranquille. Les réservations BagajPark incluent une protection par bagage selon les conditions de la plateforme.",
+    "subtitleInactive": "La protection de la plateforme n'est pas encore active. Cette page décrit la couverture qui s'appliquera à son lancement, ainsi que l'enregistrement de remise et la procédure de litige qui fonctionnent déjà.",
     "badge": "EXCELLENCE SÉCURITAIRE",
     "heroTitle": "Garantie de",
     "heroTitle2": "Confiance en Transit",
