@@ -365,9 +365,15 @@ resource "aws_instance" "app" {
 
   # IMDSv2 ZORUNLU, acikca (2026-11-28 guvenlik taramasi). Onceden blok yoktu ve davranis
   # AMI varsayilanina kaliyordu: AL2023 bugun v2 istiyor ama `ami` ignore_changes'te, yani
-  # varsayilan bizim kontrolumuzde degil. Hop siniri 2 MEVCUT davranis (konteynerden IMDS'e
-  # ulasilir). Uygulama S3'e anahtarla eristigi dogrulaninca 1'e indirin: web konteyneri
-  # sunucu rolune (SSM sirlari, yedek kovasi) hic ulasamaz.
+  # varsayilan bizim kontrolumuzde degil.
+  #
+  # Hop siniri 2 BILEREK (2026-12-06'da yeniden dogrulandi): web konteyneri medya kovasina
+  # (dukkan, muhur, valiz fotograflari; imzali GET) statik anahtarsiz, bu rolle IMDS
+  # uzerinden erisiyor (src/lib/storage/index.ts, S3_ACCESS_KEY_ID bos). 1 yapilirsa
+  # fotograf yukleme ve okuma sessizce kirilir. Bedeli: konteynerdeki bir RCE rolun
+  # tamamina (tum /bagajpark SSM sirlari, yedek kovasi) ulasir. Yedek ve sir uretimi
+  # host'ta kosuyor, IMDS'e konteynerden ihtiyac duyan baska bir sey yok. 1'e inmenin yolu:
+  # yalniz medya oneklerine yetkili ayri bir kimlik (S3_ACCESS_KEY_ID/SECRET), sonra 1.
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
@@ -457,7 +463,7 @@ resource "aws_s3_bucket_policy" "media_public_read" {
 }
 
 # Uygulama yalnizca `shops/*` yazar ve eski fotografi siler; statik anahtar yok,
-# SDK EC2 rolunu kullanir (IMDS hop limiti 2, konteynerden erisilir).
+# SDK EC2 rolunu kullanir (IMDS hop limiti 2, konteynerden erisilir; bkz. metadata_options).
 resource "aws_iam_role_policy" "app_media_write" {
   name = "write-shop-media"
   role = aws_iam_role.app.id
