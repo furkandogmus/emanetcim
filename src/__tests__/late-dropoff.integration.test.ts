@@ -107,7 +107,7 @@ describe.skipIf(!run)("gec birakma kapanisi (gercek DB)", () => {
   it("check-in ile otomatik kapanis yarisi: biri kazanir, CANCELLED + checkedInAt asla olmaz", async () => {
     for (let i = 0; i < 5; i++) {
       const id = await late();
-      const [ci, cl] = await Promise.all([checkIn(id), close(id)]);
+      const [ci, cl] = await Promise.all([checkIn(id, undefined, { id: ownerId, role: "PARTNER" }), close(id)]);
       const row = await prisma.booking.findUnique({ where: { id } });
       expect([ci.ok, cl.ok].filter(Boolean)).toHaveLength(1);
       if (row.status === "CANCELLED") expect(row.checkedInAt).toBeNull();

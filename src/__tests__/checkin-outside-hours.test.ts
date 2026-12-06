@@ -24,6 +24,7 @@ const { mockPrisma, mockTx, mockRecord, mockIsOpen } = vi.hoisted(() => {
     mockIsOpen: vi.fn().mockReturnValue(false),
     mockPrisma: {
       booking: { findUnique: vi.fn() },
+      shopMember: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<unknown>) => fn(mockTx)),
     },
   };
@@ -100,11 +101,16 @@ describe("saat disi teslim alma", () => {
     expect(res.ok).toBe(true);
   });
 
-  it("baska dukkanin esnafi ya da aktorsuz cagri gecersiz kilamaz", async () => {
+  it("personel teslim alabilir ama saat disi onayi veremez", async () => {
+    mockPrisma.shopMember.findUnique.mockResolvedValueOnce({ id: "m1" });
+    const staff = await checkIn("b1", undefined, { id: "staff-1", role: "GUEST" as const }, { outsideHours: true });
+    expect(staff).toMatchObject({ ok: false, code: "SHOP_CLOSED" });
+    expect(mockTx.booking.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("baska dukkanin esnafi saat kapisina bile gelmez: FORBIDDEN", async () => {
     const other = await checkIn("b1", undefined, { id: "other", role: "PARTNER" as const }, { outsideHours: true });
-    expect(other).toMatchObject({ ok: false, code: "SHOP_CLOSED" });
-    const anon = await checkIn("b1", undefined, undefined, { outsideHours: true });
-    expect(anon).toMatchObject({ ok: false, code: "SHOP_CLOSED" });
+    expect(other).toMatchObject({ ok: false, code: "FORBIDDEN" });
     expect(mockTx.booking.updateMany).not.toHaveBeenCalled();
   });
 

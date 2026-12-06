@@ -1,14 +1,8 @@
-import { DEFAULT_NOTIFICATION_LOCALE } from "@/lib/request-locale";
-import { canOperateBookingAtShop } from "@/services/booking/access";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireMobileUser } from "@/lib/mobile-auth";
 import { bookingService } from "@/services/BookingService";
-import { notificationService } from "@/services/NotificationService";
-import prisma from "@/lib/db";
 import { parseCheckInSeals } from "@/lib/seal-payload";
-import { bookingNotificationEmail } from "@/services/booking/guest-contact";
-import logger from "@/lib/logger";
 
 export async function POST(
   req: NextRequest,
@@ -51,19 +45,6 @@ export async function POST(
   }
   const sealPayload = parsedSeals.value;
 
-  const booking = await prisma.booking.findUnique({
-    where: { id },
-    // `locale`: bildirim MISAFIRIN dilinde gider; bkz. `Booking.locale`.
-    select: { shop: { select: { id: true, ownerId: true } }, guestEmail: true, guestId: true, locale: true },
-  });
-  if (!booking) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
-  }
-  // Dukkan operasyonu: esnaf ya da admin; misafir haric. Kural tek yerde.
-  if (!(await canOperateBookingAtShop(booking, auth.user))) {
-    return NextResponse.json({ error: "forbidden" }, { status: 403 });
-  }
-
   // Aktör: dükkanda tahsilat modunda check-in "parayı aldım" beyanıdır (P1-9).
   /*
     Yonetici "esnaf olarak goruntule" oturumunda da yazabilir (urun karari), ama
@@ -81,24 +62,13 @@ export async function POST(
   );
 
   if (!result.ok) {
+    // Yetki ve varlik servisten gelir; eski istemcinin bekledigi govde ve durum korunur.
+    if (result.code === "NOT_FOUND") return NextResponse.json({ error: "not_found" }, { status: 404 });
+    if (result.code === "FORBIDDEN") return NextResponse.json({ error: "forbidden" }, { status: 403 });
     /* Ham servis METNI gonderilmez; istemci kodu kendi dilinde eslesir. */
     return NextResponse.json({ error: result.code }, { status: 400 });
   }
 
-  // Send check-in notification to guest
-  /*
-    Alici kurali servistedir: bu uc `booking.guestEmail`e bakiyordu, web ise
-    `booking.guest?.email`e — biri hesapsiz, digeri hesapli misafiri atliyordu.
-    Hata artik yutulmuyor: bildirim gitmediyse sebebi loglarda olmali.
-  */
-  const recipient = bookingNotificationEmail(booking);
-  if (recipient) {
-    void notificationService
-      .notifyCheckIn(recipient, id, booking.locale ?? DEFAULT_NOTIFICATION_LOCALE)
-      .catch((err) => logger.error({ err, bookingId: id }, "mobile_checkin_notify_failed"));
-  } else {
-    notificationService.pushGuestOnly(id, "checkIn", booking.locale ?? DEFAULT_NOTIFICATION_LOCALE);
-  }
-
+  // Misafir bildirimi servisin icinde (`notifyGuestOfHandover`).
   return NextResponse.json({ ok: true });
 }

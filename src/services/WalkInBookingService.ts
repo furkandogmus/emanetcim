@@ -185,7 +185,7 @@ export class WalkInBookingService {
         id: actor.id,
         role: actor.role,
         impersonatedBy: actor.impersonatedBy ?? null,
-      });
+      }, { notifyGuest: false });
       checkedIn = r.ok;
       if (!r.ok) {
         checkInErrorCode = r.code;

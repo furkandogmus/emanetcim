@@ -11,6 +11,7 @@ import {
 } from '@/services/booking/create';
 import { checkIn as checkInImpl, type CheckInOptions } from '@/services/booking/check-in';
 import { checkOut as checkOutImpl } from '@/services/booking/check-out';
+import type { HandoverActor } from '@/services/booking/handover';
 import { cancelBooking as cancelBookingImpl, modifyBooking as modifyBookingImpl, type CancelBookingOptions } from '@/services/booking/lifecycle';
 import {
   approveBooking as approveBookingImpl,
@@ -151,11 +152,11 @@ export type CheckInSealPayload = {
 export interface IBookingService {
   checkIn(
     bookingId: string,
-    seals?: CheckInSealPayload,
-    actor?: PaymentActor,
+    seals: CheckInSealPayload | undefined,
+    actor: HandoverActor,
     opts?: CheckInOptions,
   ): Promise<PartnerCheckInResult>;
-  checkOut(bookingId: string, opts?: { brokenSealNumbers?: number[]; actor?: PaymentActor }): Promise<PartnerCheckOutResult>;
+  checkOut(bookingId: string, opts: { brokenSealNumbers?: number[]; actor: HandoverActor }): Promise<PartnerCheckOutResult>;
   getBookingByToken(token: string): Promise<BookingWithGuestShop | null>;
   createInitialBooking(data: CreateInitialBookingInput): Promise<Booking>;
   getUserBookings(userId: string, opts?: { page?: number; limit?: number }): Promise<{ items: GuestBookingListItem[]; total: number }>;
@@ -196,13 +197,13 @@ export class BookingService implements IBookingService {
   }
 
   async checkIn(bookingId: string,
-    seals?: CheckInSealPayload,
-    actor?: PaymentActor,
+    seals: CheckInSealPayload | undefined,
+    actor: HandoverActor,
     opts?: CheckInOptions,): Promise<PartnerCheckInResult> {
     return checkInImpl(bookingId, seals, actor, opts);
   }
 
-  async checkOut(bookingId: string, opts?: { brokenSealNumbers?: number[]; actor?: PaymentActor }): Promise<PartnerCheckOutResult> {
+  async checkOut(bookingId: string, opts: { brokenSealNumbers?: number[]; actor: HandoverActor }): Promise<PartnerCheckOutResult> {
     return checkOutImpl(bookingId, opts);
   }
 

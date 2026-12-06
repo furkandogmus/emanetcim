@@ -39,6 +39,9 @@ vi.mock("@/services/BookingEventService", () => ({ bookingEventService: { record
 
 import { checkOut } from "@/services/booking/check-out";
 
+/** Teslim islemleri aktor ister; yonetici dukkan erisimi icin veritabanina gitmez. */
+const TEST_ADMIN = { id: "admin-1", role: "ADMIN" as const };
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.updateMany.mockResolvedValue({ count: 1 });
@@ -47,7 +50,7 @@ beforeEach(() => {
 
 describe("zorla teslim ucret ve iade yazmaz", () => {
   it("normal teslim: gecikme ucreti ve erken iade yazilir (kontrol)", async () => {
-    const r = await checkOut("b1");
+    const r = await checkOut("b1", { actor: TEST_ADMIN });
     expect(r).toMatchObject({ ok: true, lateFee: 80, refundPending: true, refundAmount: 30 });
     const { data } = m.updateMany.mock.calls[0][0];
     expect(Number(data.lateFeeApplied)).toBe(80);
@@ -55,7 +58,7 @@ describe("zorla teslim ucret ve iade yazmaz", () => {
   });
 
   it("zorla teslim: gecikme ucreti 0, erken iade alani yazilmaz, olay forced + aciklama tasir", async () => {
-    const r = await checkOut("b1", { forced: { note: "misafir dukkana geldi" } });
+    const r = await checkOut("b1", { actor: TEST_ADMIN, forced: { note: "misafir dukkana geldi" } });
     expect(r).toEqual({ ok: true });
     const { data } = m.updateMany.mock.calls[0][0];
     expect(Number(data.lateFeeApplied)).toBe(0);

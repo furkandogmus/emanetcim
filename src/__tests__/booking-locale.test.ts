@@ -139,10 +139,9 @@ describe("bildirim dili rezervasyondan okunur", () => {
     expect(servis).toMatch(/async notifyCheckOut\([^)]*locale: string\)/);
   });
 
+  // Teslim bildirimi 2026-12-06'dan beri tek yerde: web ve mobil tasiyici gondermiyor.
   it.each([
-    "src/actions/partner.ts",
-    "src/app/api/mobile/bookings/[id]/check-in/route.ts",
-    "src/app/api/mobile/bookings/[id]/check-out/route.ts",
+    "src/services/booking/handover.ts",
   ])("%s rezervasyonun dilini geciyor", (rel) => {
     const src = oku(rel);
     expect(src).toContain("booking.locale ?? DEFAULT_NOTIFICATION_LOCALE");

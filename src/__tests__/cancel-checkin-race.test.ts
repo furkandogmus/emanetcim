@@ -93,6 +93,9 @@ vi.mock("@/services/PaymentService", () => ({
 import { cancelBooking } from "@/services/booking/lifecycle";
 import { checkIn } from "@/services/booking/check-in";
 
+/** Teslim islemleri aktor ister; yonetici dukkan erisimi icin veritabanina gitmez. */
+const TEST_ADMIN = { id: "admin-1", role: "ADMIN" as const };
+
 beforeEach(() => {
   vi.clearAllMocks();
   m.row = { id: "b1", status: "APPROVED", bookingRowVersion: 0, couponCode: null, locale: "tr", bagCountS: 1, bagCountM: 0, bagCountXl: 0, totalPrice: 100, shopId: "s1" };
@@ -104,7 +107,7 @@ describe("iptal ile check-in yarisi", () => {
     m.duringCheckIn = async () => {
       expect((await cancelBooking("b1", { silent: true, reason: "guest_cancel" })).ok).toBe(true);
     };
-    const r = await checkIn("b1");
+    const r = await checkIn("b1", undefined, TEST_ADMIN);
     expect(r.ok).toBe(false);
     expect(m.row.status).toBe("CANCELLED");
     expect(m.row.checkedInAt).toBeUndefined();
@@ -120,13 +123,13 @@ describe("iptal ile check-in yarisi", () => {
     m.duringCheckIn = async () => {
       m.row.status = "CANCELLED";
     };
-    const r = await checkIn("b1");
+    const r = await checkIn("b1", undefined, TEST_ADMIN);
     expect(r.ok).toBe(false);
     expect(m.row.status).toBe("CANCELLED");
   });
 
   it("yaris yoksa check-in gecer (sahte satir dogru calisiyor)", async () => {
-    const r = await checkIn("b1");
+    const r = await checkIn("b1", undefined, TEST_ADMIN);
     expect(r.ok).toBe(true);
     expect(m.row.status).toBe("CHECKED_IN");
   });

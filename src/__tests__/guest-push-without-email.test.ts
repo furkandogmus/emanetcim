@@ -8,10 +8,8 @@ import { readFileSync } from "node:fs";
  */
 describe("e-postasiz misafire push", () => {
   it.each([
-    ["src/app/api/mobile/bookings/[id]/check-in/route.ts", "checkIn"],
-    ["src/app/api/mobile/bookings/[id]/check-out/route.ts", "checkOut"],
-    ["src/actions/partner.ts", "checkIn"],
-    ["src/actions/partner.ts", "checkOut"],
+    // Check-in/check-out push'u artik serviste (`notifyGuestOfHandover`); davranis
+    // `handover-notify-audit.test.ts` icinde gercek cagriyla olculuyor.
     ["src/services/booking/partner-review.ts", "approved"],
     ["src/services/booking/partner-review.ts", "cancelled"],
     ["src/services/booking/bag-revision.ts", "bagRevision"],
