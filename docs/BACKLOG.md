@@ -79,7 +79,7 @@ doğrulanıp ya kapatılmalı ya B/C'ye taşınmalı:
 |---|---|
 | P0-3 | Canlı `PlatformSettings` çarpanları (B9) |
 | P0-4 / P1-20 / P1-25 | Geçmiş rezervasyonlardaki 150 TRY sigorta satırı; "güvence" rozeti ve /insurance vaadi (A2–A3, B4) |
-| P1-2 | `ReservationSlot` geçmiş rezervasyonlar için backfill |
+| P1-2 | ~~`ReservationSlot` backfill~~ gereksiz: slot rezervasyon yolu 2026-12-06'da kaldırıldı, kapasite yalnızca `Booking`'ten sayılıyor. Tablo yerinde; prod'da boş olduğu doğrulanınca ayrı bir migrasyonla düşürülebilir (son okuyanlar: `ConsistencyService`, admin rezervasyon sayfası `slotCount`, slot üretiminin `deactivatedBooked` sayacı) |
 | P1-3 | E-postası olmayan esnaf hesapları |
 | P1-5 | Prod defterindeki script rezervasyonları ve demo hesap parolaları |
 | P1-7 | Dükkana bağlı olmayan `ASSIGNED` mühürler (`scripts/repair-seal-ownership.sh` çalıştırıldı mı?) |

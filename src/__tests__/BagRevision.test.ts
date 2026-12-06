@@ -29,14 +29,14 @@ const { mockPrisma, mockEvents, mockGetPricingRules, RULES, mockSendBagRevisionA
     RULES,
     mockGetPricingRules: vi.fn().mockResolvedValue(RULES),
     /*
-      `$transaction`: `applyBagRevision` artik rezervasyonu ve SLOT DEFTERINI
-      tek islemde yaziyor (2026-09-02). Sahte istemci, geri cagriya kendisini
+      `$transaction`: `applyBagRevision` kapasite kontrolunu ve yazimi tek
+      islemde yapiyor (dukkan kilidi + `assertCapacityTx`). Sahte istemci, geri cagriya kendisini
       veriyor -- boylece `tx.booking.update` ayni casusa dusuyor ve testler
       guncellemeyi eskisi gibi okuyabiliyor.
     */
     mockPrisma: {
-      booking: { findUnique: vi.fn(), update: vi.fn() },
-      reservationSlot: { findMany: vi.fn(), groupBy: vi.fn(), updateMany: vi.fn() },
+      booking: { findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+      $executeRaw: vi.fn(),
       bookingSeal: { count: vi.fn() },
       shopMember: { findUnique: vi.fn().mockResolvedValue(null) },
       $transaction: vi.fn(),
@@ -70,7 +70,8 @@ function booking(overrides: Record<string, unknown> = {}) {
     pendingBagRevision: null,
     checkInTime: new Date("2026-09-01T09:00:00Z"),
     checkOutTime: new Date("2026-09-01T18:00:00Z"),
-    shop: { ownerId: "owner-1", pricePerDay: 50 },
+    shopId: "shop-1",
+    shop: { ownerId: "owner-1", pricePerDay: 50, capacity: 50 },
     ...overrides,
   };
 }
@@ -79,11 +80,9 @@ beforeEach(() => {
     mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
       fn(mockPrisma),
     );
-    // Slotu OLMAYAN rezervasyon: defterde guncellenecek satir yok, kapasite
-    // kontrolu de atlanir. Slot davranisi ayri testte olculuyor.
-    mockPrisma.reservationSlot.findMany.mockResolvedValue([]);
-    mockPrisma.reservationSlot.groupBy.mockResolvedValue([]);
-    mockPrisma.reservationSlot.updateMany.mockResolvedValue({ count: 0 });
+    // Dukkan bos: kapasite kontrolu gecer. Kapasite davranisi ayri testte.
+    mockPrisma.booking.findMany.mockResolvedValue([]);
+    mockPrisma.$executeRaw.mockResolvedValue(1);
     // Muhur sayimi: varsayilan olarak muhursuz (check-in oncesi rezervasyon).
     mockPrisma.bookingSeal.count.mockResolvedValue(0);
   vi.clearAllMocks();
@@ -184,6 +183,31 @@ describe("valiz sayisi sinirini asan istek", () => {
       counts: { bagCountS: RULES.maxBagsPerSlot, bagCountM: 0, bagCountXl: 0 },
     });
     expect(res.ok, "sinirin kendisi gecerli bir deger").toBe(true);
+  });
+});
+
+describe("valiz artisi dukkan kapasitesine bakar", () => {
+  /*
+    2026-12-06'ya kadar kontrol yalnizca slot defteri olan rezervasyonlarda
+    calisiyordu; prod'da defter bos oldugu icin hicbir revizyon kapasiteye
+    bakilmadan uygulaniyordu.
+  */
+  it("diger rezervasyonlarla kapasiteyi asan artis CAPACITY_EXCEEDED, kayda yazilmaz", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(booking({ shop: { ownerId: "owner-1", pricePerDay: 50, capacity: 5 } }));
+    mockPrisma.booking.findMany.mockResolvedValue([{ bagCountS: 3, bagCountM: 0, bagCountXl: 0 }]);
+    const res = await applyBagRevision("b1", PARTNER, { counts: { bagCountS: 3, bagCountM: 0, bagCountXl: 0 } });
+    expect(res).toEqual({ ok: false, code: "CAPACITY_EXCEEDED" });
+    expect(mockPrisma.booking.update).not.toHaveBeenCalled();
+    // Kendi payi sayimdan dusulur ve dukkan satiri kilitlenir.
+    expect(mockPrisma.booking.findMany.mock.calls[0][0].where.id).toEqual({ not: "b1" });
+    expect(mockPrisma.$executeRaw).toHaveBeenCalled();
+  });
+
+  it("sigan artis uygulanir", async () => {
+    mockPrisma.booking.findUnique.mockResolvedValue(booking({ shop: { ownerId: "owner-1", pricePerDay: 50, capacity: 5 } }));
+    mockPrisma.booking.findMany.mockResolvedValue([{ bagCountS: 2, bagCountM: 0, bagCountXl: 0 }]);
+    const res = await applyBagRevision("b1", PARTNER, { counts: { bagCountS: 3, bagCountM: 0, bagCountXl: 0 } });
+    expect(res.ok).toBe(true);
   });
 });
 

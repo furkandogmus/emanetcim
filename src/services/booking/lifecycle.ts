@@ -8,7 +8,6 @@ import prisma from '@/lib/db';
 
 import logger from '@/lib/logger';
 import { totalBagCount } from '@/lib/bag-pricing';
-import { reserveSlots, releaseSlots, SlotAvailabilityError } from '@/services/SlotService';
 import { getPricingRules } from '@/lib/platform-settings';
 import { moneyToNumber } from '@/lib/money';
 import { CancelBookingResult, ModifyBookingResult } from '@/types/partner-booking';
@@ -109,7 +108,6 @@ export async function cancelBooking(
 ): Promise<CancelBookingResult> {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    include: { reservationSlots: true },
   });
 
   if (!booking) {
@@ -221,20 +219,10 @@ export async function cancelBooking(
     logger.error({ err: error, bookingId }, 'cancel_booking_payment_side_effect_failed');
   }
 
-  try {
-    await prisma.$transaction(async (tx) => {
-      /*
-        Durum YUKARIDA atomik olarak yazildi; burada tekrar yazmak gereksiz.
-        Kalan is, iptalin yan etkileri: slot defteri ve sadakat puani.
-      */
-      if (booking.reservationSlots.length > 0) {
-        await tx.reservationSlot.deleteMany({ where: { bookingId } });
-      }
-    });
-  } catch (error) {
-    // Kapasite tutulu kalir; `consistency-check` bu ayrismayi sayar.
-    logger.error({ err: error, bookingId }, 'cancel_booking_slot_release_failed');
-  }
+  /*
+    Slot defteri (`ReservationSlot`) temizligi 2026-12-06'da kaldirildi: o
+    tabloya yazan olusturma yolu yok, kapasite yalnizca `Booking`tan sayiliyor.
+  */
 
   /*
     Atesle-unut: iptal/degisiklik yazildi, olay kaydi onu bekletmez. `.catch`
@@ -515,53 +503,13 @@ export async function modifyBooking(
         );
 
         /*
-          SLOT DEFTERI DE TASINIR (2026-09-02'de duzeltildi).
-
-          Buraya kadar yalnizca `Booking` guncelleniyordu: tarihler ve valiz
-          sayilari yeni degerlere geciyor, `ReservationSlot` satirlari ise ESKI
-          slotlara bagli kaliyordu. Iki muhasebe birden bozuluyordu:
-
-            - Eski saatte hayalet rezervasyon: kimse gelmeyecek ama defter o
-              saati dolu sayiyor -- kapasite bosa yaniyor.
-            - Yeni saatte GORUNMEZ rezervasyon: slot defterinde yok (slotlar
-              eskiye bagli) ve eski-yol sayimina da girmiyor, cunku o sayim
-              slotu OLMAYAN kayitlari suzuyor (`reservationSlots: { none: {} }`).
-              Yani dukkan o saati bir kez daha satabiliyor ve misafir valiziyle
-              gelince yer yok.
-
-          `assertCapacityTx` bunu yakalayamaz: o `Booking` tablosunu sayar,
-          slot defterini degil. Iki ayri kapasite muhasebesi var ve degistirme
-          yolu yanlis olanina bakiyordu.
-
-          Once serbest birakilir, sonra yeniden rezerve edilir: `reserveSlots`
-          kendi kapasite kontrolunu yapiyor ve bu sirayla rezervasyonun KENDI
-          payi sayimdan zaten dusmus oluyor.
+          Kaydedilen pencere istenen pencere. Slot tabanli rezervasyonlarin
+          defterini (`ReservationSlot`) tasiyan dal 2026-12-06'da kaldirildi:
+          o tabloya yazan olusturma yolu yoktu, kapasitenin tek kaynagi
+          yukaridaki `assertCapacityTx`.
         */
-        const slotluMu = await tx.reservationSlot.count({ where: { bookingId } });
-
-        let kayitliGiris = input.checkInTime;
-        let kayitliCikis = input.checkOutTime;
-
-        if (slotluMu > 0) {
-          await releaseSlots(tx, bookingId);
-          const yeni = await reserveSlots(
-            tx,
-            booking.shopId,
-            input.checkInTime,
-            input.checkOutTime,
-            newBags,
-          );
-          await tx.reservationSlot.createMany({
-            data: yeni.data.map((d) => ({ ...d, bookingId })),
-          });
-          /*
-            Kaydedilen zaman, istenen degil SLOT SINIRLARINA YUVARLANMIS olan --
-            olusturma yolu da boyle yapiyor. Ikisi ayrisirsa rezervasyonun
-            saati ile kapladigi slotlar birbirini tutmaz.
-          */
-          kayitliGiris = yeni.checkInTime;
-          kayitliCikis = yeni.checkOutTime;
-        }
+        const kayitliGiris = input.checkInTime;
+        const kayitliCikis = input.checkOutTime;
 
         await tx.booking.update({
           where: { id: bookingId },
@@ -617,19 +565,6 @@ export async function modifyBooking(
     return { ok: true };
   } catch (error) {
     if (error instanceof BookingCapacityExceededError) {
-      return {
-        ok: false,
-        code: 'CAPACITY',
-        message: error.message,
-      };
-    }
-    /*
-      Slot defteri yeniden rezerve edilirken kapasite dolduysa bu da bir
-      KAPASITE reddidir, beklenmeyen bir hata degil. Ayri tur oldugu icin
-      ayrica yakalanmasi gerekiyor -- yoksa misafir "beklenmeyen bir hata"
-      gorurdu ve neyi degistirecegini bilemezdi.
-    */
-    if (error instanceof SlotAvailabilityError) {
       return {
         ok: false,
         code: 'CAPACITY',

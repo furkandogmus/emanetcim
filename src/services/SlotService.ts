@@ -14,8 +14,7 @@ const MS_PER_SLOT = SLOT_MINUTES * 60 * 1000;
 /**
  * Bir rezervasyonun slotta YER KAPLADIGI durumlar -- tek tanim.
  *
- * Musaitlik (`getSlotAvailability*`), rezervasyon kilidi (`reserveSlots`),
- * valiz duzeltmesi (`updateReservedBags`) ve slot uzlastirmasi ayni soruyu
+ * Musaitlik (`getSlotAvailability*`) ve slot uzlastirmasi ayni soruyu
  * soruyor; ayri listeler ayrisirsa bir yol dolu slotu bos sayar. Bekleyen
  * odeme 24 saat yer tutar.
  */
@@ -438,42 +437,20 @@ export async function getSlotAvailability(
     );
   }
 
-  const slotIds: string[] = slots.map((s: { id: string }) => s.id);
-
   const now = new Date();
 
-  const reservations = await prisma.reservationSlot.groupBy({
-    by: ["slotId"],
-    where: {
-      slotId: { in: slotIds },
-      booking: occupyingBookingWhere(now),
-    },
-    _sum: { bagCount: true },
-  });
-
-  const reservedMap = new Map<string, number>();
-  for (const r of reservations) {
-    reservedMap.set(r.slotId, r._sum.bagCount ?? 0);
-  }
-
   /**
-   * ReservationSlot kaydı OLMAYAN rezervasyonlar da yer kaplar.
+   * Doluluk `Booking` satirlarindan sayilir: slot penceresiyle cakisan, yer
+   * kaplayan her rezervasyonun valizleri.
    *
-   * Neden gerekli: slot üretimi 2026-07-14'te durduğu için rezervasyonlar aylarca
-   * "legacy" yoldan (dükkan geneli kapasite kontrolü) oluşturuldu ve hiç
-   * ReservationSlot satırı yazılmadı — prod'da 19 rezervasyona karşı 0 satır.
-   * Slot üretimi tekrar açıldığında bu rezervasyonlar per-slot sayımda görünmezdi,
-   * yani dolu bir dükkan boş görünüp FAZLA SATIŞ yapılabilirdi.
-   *
-   * Bu yüzden slot bazlı rezervasyonların üstüne, slot penceresiyle çakışan ve
-   * kendi ReservationSlot satırı bulunmayan rezervasyonların valizleri de eklenir.
-   * Kalıcı olarak doğru: yeni rezervasyonlar slot satırı yazdığı için burada
-   * mükerrer sayılmazlar.
+   * 2026-12-06'ya kadar burada iki defter toplaniyordu: `ReservationSlot`
+   * toplami + slot satiri OLMAYAN rezervasyonlar. Slot tabanli rezervasyon yolu
+   * kaldirildi (hicbir istemci `slotIds` gondermiyordu; prod'da tablo bostu),
+   * yani `ReservationSlot`a artik yazan yok ve tek defter `Booking`.
    */
   const legacyBookings = await prisma.booking.findMany({
     where: {
       shopId,
-      reservationSlots: { none: {} },
       checkInTime: { lt: to },
       checkOutTime: { gt: from },
       ...occupyingBookingWhere(now),
@@ -498,8 +475,7 @@ export async function getSlotAvailability(
   };
 
   return slots.map((slot: { id: string; startTime: Date; endTime: Date; capacity: number }) => {
-    const reserved =
-      (reservedMap.get(slot.id) ?? 0) + legacyBagsFor(slot.startTime, slot.endTime);
+    const reserved = legacyBagsFor(slot.startTime, slot.endTime);
     return {
       id: slot.id,
       startTime: slot.startTime,
@@ -530,11 +506,10 @@ export async function getSlotAvailability(
  *
  * Paralellestirmek yetmezdi: yuz es zamanli sorgu bu sefer baglanti havuzunu
  * (`PG_POOL_MAX`, varsayilan 10) doldurur ve diger istekleri bekletirdi. Dogru
- * cozum sorgu SAYISINI dusurmek: uc sorgu, kac dukkan olursa olsun.
+ * cozum sorgu SAYISINI dusurmek: kac dukkan olursa olsun sabit sayida sorgu
+ * (2026-12-06'dan beri iki: slot listesi + cakisan rezervasyonlar).
  *
- * Anlam `getSlotAvailability` ile BIREBIR AYNI -- ozellikle "kendi
- * `ReservationSlot` satiri olmayan rezervasyonlar da yer kaplar" kurali, ki o
- * kural fazla satisi onleyen sey (gerekcesi `getSlotAvailability` icinde).
+ * Anlam `getSlotAvailability` ile BIREBIR AYNI: doluluk `Booking`tan sayilir.
  */
 export async function getSlotAvailabilityForShops(
   shopIds: string[],
@@ -564,38 +539,23 @@ export async function getSlotAvailabilityForShops(
 
   const now = new Date();
 
-  const [reservations, legacyBookings] = await Promise.all([
-    prisma.reservationSlot.groupBy({
-      by: ["slotId"],
-      where: {
-        slotId: { in: slots.map((s) => s.id) },
-        booking: occupyingBookingWhere(now),
-      },
-      _sum: { bagCount: true },
-    }),
-    prisma.booking.findMany({
-      where: {
-        shopId: { in: shopIds },
-        reservationSlots: { none: {} },
-        checkInTime: { lt: to },
-        checkOutTime: { gt: from },
-        ...occupyingBookingWhere(now),
-      },
-      select: {
-        shopId: true,
-        checkInTime: true,
-        checkOutTime: true,
-        bagCountS: true,
-        bagCountM: true,
-        bagCountXl: true,
-      },
-    }),
-  ]);
-
-  const reservedMap = new Map<string, number>();
-  for (const r of reservations) {
-    reservedMap.set(r.slotId, r._sum.bagCount ?? 0);
-  }
+  // Tek defter `Booking` (gerekce `getSlotAvailability`te).
+  const legacyBookings = await prisma.booking.findMany({
+    where: {
+      shopId: { in: shopIds },
+      checkInTime: { lt: to },
+      checkOutTime: { gt: from },
+      ...occupyingBookingWhere(now),
+    },
+    select: {
+      shopId: true,
+      checkInTime: true,
+      checkOutTime: true,
+      bagCountS: true,
+      bagCountM: true,
+      bagCountXl: true,
+    },
+  });
 
   const legacyByShop = new Map<string, typeof legacyBookings>();
   for (const b of legacyBookings) {
@@ -612,7 +572,7 @@ export async function getSlotAvailabilityForShops(
         legacyBags += (b.bagCountS ?? 0) + (b.bagCountM ?? 0) + (b.bagCountXl ?? 0);
       }
     }
-    const reserved = (reservedMap.get(slot.id) ?? 0) + legacyBags;
+    const reserved = legacyBags;
     const list = result.get(slot.shopId) ?? [];
     list.push({
       id: slot.id,
@@ -626,160 +586,4 @@ export async function getSlotAvailabilityForShops(
   }
 
   return result;
-}
-
-export async function reserveSlots(
-  tx: Prisma.TransactionClient,
-  shopId: string,
-  from: Date,
-  to: Date,
-  totalBags: number,
-) {
-  const slots = await tx.shopTimeSlot.findMany({
-    where: {
-      shopId,
-      startTime: { gte: from },
-      endTime: { lte: to },
-      isActive: true,
-    },
-    orderBy: { startTime: "asc" },
-  });
-
-  if (slots.length === 0) {
-    throw new SlotAvailabilityError("No available slots for the selected time range");
-  }
-
-  const slotIds: string[] = slots.map((s: { id: string }) => s.id);
-  const now = new Date();
-
-  // Lock slots to prevent race conditions
-  if (slots.length > 0) {
-    const slotIds = slots.map((s: { id: string }) => s.id);
-    await tx.$executeRawUnsafe(
-      // Kilit sirasi uzlastirmayla AYNI (startTime): ters sirada kilitleyen iki islem kilitlenir.
-      `SELECT 1 FROM "ShopTimeSlot" WHERE id = ANY($1::text[]) ORDER BY "startTime" FOR UPDATE`,
-      [slotIds],
-    );
-  }
-
-  const existing = await tx.reservationSlot.groupBy({
-    by: ["slotId"],
-    where: {
-      slotId: { in: slotIds },
-      booking: occupyingBookingWhere(now),
-    },
-    _sum: { bagCount: true },
-  });
-
-  const reservedMap = new Map<string, number>();
-  for (const e of existing) {
-    reservedMap.set(e.slotId, e._sum.bagCount ?? 0);
-  }
-
-  for (const slot of slots) {
-    const used = reservedMap.get(slot.id) ?? 0;
-    if (used + totalBags > slot.capacity) {
-      throw new SlotAvailabilityError(
-        `Slot ${slot.startTime.toISOString()} has only ${slot.capacity - used} bags available (requested: ${totalBags})`,
-      );
-    }
-  }
-
-  const data = slots.map((s) => ({
-    slotId: s.id,
-    bagCount: totalBags,
-  }));
-
-  return { slots, data, checkInTime: slots[0].startTime, checkOutTime: slots[slots.length - 1].endTime };
-}
-
-/**
- * Bir rezervasyonun SLOT DEFTERINDEKI valiz sayisini gunceller.
- *
- * NEDEN VAR (2026-09-02'de olculdu): valiz duzeltmesi (`applyBagRevision`)
- * `Booking.bagCountS/M/XL`i guncelliyor ama slot defterine hic dokunmuyordu.
- * Musaitlik hesabi ise slot tabanli rezervasyonlarda `ReservationSlot.bagCount`
- * TOPLAMINI okuyor (`getSlotAvailabilityForShops`); `Booking.bagCount*`
- * yalnizca slotu OLMAYAN eski kayitlar icin kullaniliyor.
- *
- * Sonuc, kapasitenin IKI KEZ SATILMASI:
- *
- *   kapasite 10 · misafir A 2 valizle rezerve eder   -> slot defteri: 2
- *   esnaf duzeltmeyle 8 valize cikarir               -> Booking: 8, defter: 2
- *   sistem 8 valizlik yer bos sanir                  -> misafir B 8 valiz alir
- *   dukkanda 16 valiz, kapasite 10
- *
- * Tasma tezgahin basinda ortaya cikar ve kimse onu bir yazilim hatasi olarak
- * gormez -- "bugun cok yogunuz" gibi gorunur.
- *
- * KAPASITE KONTROLU DE BURADA. `applyBagRevision` hicbir sinir bakmiyordu:
- * esnaf valiz sayisini kapasitenin ustune cikarabiliyordu. Sayimdan bu
- * rezervasyonun KENDI payi dusuluyor, yoksa kendi valizleri iki kez sayilir.
- *
- * Statu kumesi `reserveSlots`taki ile AYNI: iki yer ayni "yer kapliyor mu"
- * sorusunu soruyor, ayri tanimlari olamaz.
- */
-export async function updateReservedBags(
-  tx: Prisma.TransactionClient,
-  bookingId: string,
-  newTotalBags: number,
-): Promise<{ ok: true } | { ok: false; slotStart: Date; available: number }> {
-  const rows = await tx.reservationSlot.findMany({
-    where: { bookingId },
-    select: {
-      slotId: true,
-      slot: { select: { capacity: true, startTime: true } },
-    },
-  });
-  // Slotu olmayan (eski) rezervasyon: defter zaten `Booking.bagCount*`tan
-  // okunuyor, guncellenecek satir yok.
-  if (rows.length === 0) return { ok: true };
-
-  const slotIds = rows.map((r) => r.slotId);
-  const now = new Date();
-
-  const digerleri = await tx.reservationSlot.groupBy({
-    by: ["slotId"],
-    where: {
-      slotId: { in: slotIds },
-      // KENDI payi haric: yoksa kendi valizlerini iki kez sayardik.
-      bookingId: { not: bookingId },
-      booking: occupyingBookingWhere(now),
-    },
-    _sum: { bagCount: true },
-  });
-
-  const doluluk = new Map<string, number>();
-  for (const d of digerleri) doluluk.set(d.slotId, d._sum.bagCount ?? 0);
-
-  for (const r of rows) {
-    const baskalari = doluluk.get(r.slotId) ?? 0;
-    if (baskalari + newTotalBags > r.slot.capacity) {
-      return {
-        ok: false,
-        slotStart: r.slot.startTime,
-        available: Math.max(0, r.slot.capacity - baskalari),
-      };
-    }
-  }
-
-  await tx.reservationSlot.updateMany({
-    where: { bookingId },
-    data: { bagCount: newTotalBags },
-  });
-  return { ok: true };
-}
-
-export async function releaseSlots(
-  tx: Prisma.TransactionClient,
-  bookingId: string,
-) {
-  await tx.reservationSlot.deleteMany({ where: { bookingId } });
-}
-
-export class SlotAvailabilityError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SlotAvailabilityError";
-  }
 }

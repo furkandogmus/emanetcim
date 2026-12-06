@@ -58,15 +58,6 @@ describe("getSlotAvailability", () => {
     expect(out.map((s) => s.reserved)).toEqual([0, 0]);
   });
 
-  it("slot bazlı rezervasyonları düşer", async () => {
-    mockPrisma.reservationSlot.groupBy.mockResolvedValue([
-      { slotId: "slot-a", _sum: { bagCount: 3 } },
-    ]);
-    const out = await getSlotAvailability(SHOP, from, to);
-    expect(out[0]).toMatchObject({ reserved: 3, available: 7 });
-    expect(out[1]).toMatchObject({ reserved: 0, available: 10 });
-  });
-
   it("ReservationSlot satırı OLMAYAN rezervasyonu da yer kaplar sayar", async () => {
     // 09:00-10:00 arasi, 4 valiz, hic slot satiri yok (legacy yoldan olusmus).
     mockPrisma.booking.findMany.mockResolvedValue([
@@ -100,23 +91,6 @@ describe("getSlotAvailability", () => {
     expect(out[1]).toMatchObject({ reserved: 2, available: 8 });
   });
 
-  it("slot bazlı ve legacy rezervasyonlar toplanır", async () => {
-    mockPrisma.reservationSlot.groupBy.mockResolvedValue([
-      { slotId: "slot-a", _sum: { bagCount: 6 } },
-    ]);
-    mockPrisma.booking.findMany.mockResolvedValue([
-      {
-        checkInTime: new Date("2026-09-01T09:00:00Z"),
-        checkOutTime: new Date("2026-09-01T09:30:00Z"),
-        bagCountS: 3,
-        bagCountM: 0,
-        bagCountXl: 0,
-      },
-    ]);
-    const out = await getSlotAvailability(SHOP, from, to);
-    expect(out[0]).toMatchObject({ reserved: 9, available: 1 });
-  });
-
   it("kapasite aşılırsa müsaitlik negatife düşmez, 0'da kalır", async () => {
     mockPrisma.booking.findMany.mockResolvedValue([
       {
@@ -146,10 +120,11 @@ describe("getSlotAvailability", () => {
     expect(out.map((s) => s.reserved)).toEqual([0, 0]);
   });
 
-  it("legacy sorgusu yalnızca slot satırı olmayan rezervasyonları ister", async () => {
+  it("doluluk tek defterden: tum cakisan rezervasyonlar, ReservationSlot okunmaz (2026-12-06)", async () => {
     await getSlotAvailability(SHOP, from, to);
     const arg = mockPrisma.booking.findMany.mock.calls[0][0];
-    expect(arg.where.reservationSlots).toEqual({ none: {} });
+    expect(arg.where.reservationSlots).toBeUndefined();
     expect(arg.where.shopId).toBe(SHOP);
+    expect(mockPrisma.reservationSlot.groupBy).not.toHaveBeenCalled();
   });
 });
