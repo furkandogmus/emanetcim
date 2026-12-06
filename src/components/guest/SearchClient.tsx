@@ -92,6 +92,8 @@ interface SearchClientProps {
    * kullanıcı zaten bir yer seçmiştir, konum onu ezmemeli.
    */
   hasExplicitCenter?: boolean;
+  /** `isInsuranceEnabled(rules)`; kapalıyken kartlar "GÜVENCELİ" rozeti çizmez. */
+  insuranceEnabled?: boolean;
 }
 
 /**
@@ -105,6 +107,7 @@ export default function SearchClient({
   initialSearchQuery = "",
   searchCenter,
   hasExplicitCenter = false,
+  insuranceEnabled = false,
 }: SearchClientProps) {
   const t = useTranslations("Guest");
   const tCommon = useTranslations("Common");
@@ -639,6 +642,7 @@ export default function SearchClient({
                   responseTimeMinutes={shop.responseTimeMinutes}
                   slotPrices={(shop as unknown as { slotPrices?: { s: number; m: number; xl: number } }).slotPrices}
                   isPrelaunch={shop.isPrelaunch}
+                  insuranceEnabled={insuranceEnabled}
                   onSelect={onSelectShop}
                 />
               </motion.div>

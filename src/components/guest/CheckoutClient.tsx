@@ -799,12 +799,15 @@ export default function CheckoutClient({
                   <Money amount={totalPrice} />
                 </span>
               </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-400 font-medium">
-                  {t("checkoutInsuranceLine")}
-                </span>
-                <Money amount={insuranceFee} className="text-gray-900 font-bold" />
-              </div>
+              {/* Güvence kapalıyken bu satır "Güvence ve koruma ₺0" diyordu. */}
+              {insuranceEnabled ? (
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-gray-400 font-medium">
+                    {t("checkoutInsuranceLine")}
+                  </span>
+                  <Money amount={insuranceFee} className="text-gray-900 font-bold" />
+                </div>
+              ) : null}
               {referral ? (
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-emerald-700 font-medium">

@@ -30,6 +30,8 @@ interface ShopListItemProps {
   slotPrices?: { s: number; m: number; xl: number };
   /** Talep testi noktası: rezervasyon almaz, fiyatı da yoktur. */
   isPrelaunch?: boolean;
+  /** Güvence kapalıyken (`insuranceFeeTry = 0`) "GÜVENCELİ" karşılıksız bir vaat olur. */
+  insuranceEnabled?: boolean;
   /**
    * `() => void` DEĞİL, `(id: string) => void`: çağıranın (`SearchClient`)
    * satır başına yeni bir kapanış (`() => onSelectShop(shop.id)`) kurmadan,
@@ -73,6 +75,7 @@ function ShopListItem({
   responseTimeMinutes,
   slotPrices,
   isPrelaunch,
+  insuranceEnabled = false,
   onSelect,
 }: ShopListItemProps) {
   const t = useTranslations('Guest');
@@ -155,10 +158,12 @@ function ShopListItem({
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="flex items-center gap-1 text-[10px] text-green-600 font-bold uppercase tracking-wider">
-              <ShieldCheck size={10} />
-              {t("insured")}
-            </div>
+            {insuranceEnabled ? (
+              <div className="flex items-center gap-1 text-[10px] text-green-600 font-bold uppercase tracking-wider">
+                <ShieldCheck size={10} />
+                {t("insured")}
+              </div>
+            ) : null}
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md">
               {t("searchFreeCancelBadge")}
             </span>
