@@ -103,6 +103,8 @@ komisyon faturası KDV dahil mi, `PaymentSplit`'te oran enstantanesi tutulacak m
 | SEO/büyüme | Bing Webmaster Tools; partner noktaları için Google Business Profile; ana sayfa şehir kartlarındaki Unsplash hotlink görselleri yerel optimize görsele |
 | Yönetim | Platform ayarında tek tıkla geri alma (her değişiklik zaten `AuditLog`'da); bildirimde kanal başına opt-out |
 | Kalite | CI'da coverage eşiği; yük testinin (`tests/stress/`) düzenli koşumu; yüklenen görsellerde virüs taraması |
+| Kapasite | Bayat `APPROVED` → `CHECKED_IN` (`booking/check-in.ts`, durum geçişi) ve `PENDING` → `PAID` (`PaymentService`, `markAsPaid` yolu) rezervasyonu kapasite sayımına geri sokuyor, ama kapasiteye bakmıyor: `assertCapacityTx` bekleyen durumları yalnızca son 24 saatte sayıyor. Geçiş `withShopCapacityLock` altında `assertCapacityTx` ile yapılmalı |
+| Kupon (web) | Web checkout kupon indirimini hiç göstermiyor (sunucu önizlemesi yalnızca aracı linkinde çalışıyor); rezervasyon sırasında kullanılamaz hale gelen kupon sessizce tam fiyata düşüyor. Önce her web checkout'a sunucu fiyatlı önizleme, sonra web de `expectedTotal` göndersin (mobildeki `price_changed` yolu, 7 dilde metin) |
 
 Ürün fikirleri (karar verilmedi): güvenilirlik rozetleri (`response-times` işi veriyi
 hesaplıyor), bildirim tercih merkezi ve esnaf "sessiz saat"i, toplu fiyat/kapasite
