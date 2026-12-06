@@ -164,13 +164,17 @@ export class ReviewService {
 
   /**
    * Dükkana ait yorumları getirir.
+   *
+   * Yazarın `image`ı SEÇİLMEZ: liste yazar fotoğrafı göstermez (`toMobileReview`)
+   * ve `image` 2 MB'a varan base64 olabilir; oturumsuz uçta 50 yorumla istek başına
+   * onlarca MB boşa okunuyordu.
    */
   async getShopReviews(shopId: string, viewerId?: string | null) {
     return await prisma.review.findMany({
       where: { shopId, ...VISIBLE_REVIEW, ...(await this.viewerFilter(viewerId)) },
       include: {
         guest: {
-          select: { name: true, image: true }
+          select: { name: true }
         }
       },
       orderBy: { createdAt: 'desc' },
@@ -191,7 +195,8 @@ export class ReviewService {
     const [rows, total] = await Promise.all([
       prisma.review.findMany({
         where,
-        include: { guest: { select: { name: true, image: true } } },
+        // `image` yok: gerekce `getShopReviews`te.
+        include: { guest: { select: { name: true } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         ...cursorArgs(opts.cursor ?? null, take),
       }),

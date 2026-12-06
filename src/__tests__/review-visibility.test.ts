@@ -42,6 +42,15 @@ describe("misafir yorum okumalari gizlenenleri disarida birakir", () => {
     expect(whereOf(db.review.count)).toMatchObject({ shopId: "s1", hiddenAt: null });
   });
 
+  it("yorum listesi yazar fotografini (base64 `image`) SECMEZ", async () => {
+    // Oturumsuz uc; 50 yazarin 2 MB'lik avatari istek basina bosa okunuyordu.
+    await reviewService.getShopReviews("s1");
+    await reviewService.listShopReviews("s1");
+    for (const call of db.review.findMany.mock.calls) {
+      expect(call[0].include.guest.select).toEqual({ name: true });
+    }
+  });
+
   it("web dukkan sayfasi (ve JSON-LD reviewCount)", async () => {
     await shopService.getShopPublicDetail("s1");
     const arg = db.shop.findFirst.mock.calls[0][0] as { include: { reviews: { where: unknown } } };
