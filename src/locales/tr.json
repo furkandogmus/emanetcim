@@ -1738,7 +1738,7 @@
     "q7": "Çanta boyutu limiti var mı?",
     "a7": "Evet. S, M ve XL slotları farklı günlük ücretlerle seçilir. Çok büyük veya özel eşya için önce destekten onay alın.",
     "q8": "Nakit ödeme alıyor musunuz?",
-    "a8": "Hayır. Yalnızca online kart (ve ileride cüzdan) ödemesi kabul edilir; kayıt ve güvence kuralları buna göre işler.",
+    "a8": "Hayır. Yalnızca online kart (ve ileride cüzdan) ödemesi kabul edilir; ödeme kaydı buna göre tutulur.",
     "a8Onsite": "Evet. Ödemeyi valizinizi bıraktığınız dükkanda yaparsınız; nakit veya esnafın kartlı ödeme cihazıyla ödeyebilirsiniz.",
     "a2Onsite": "Valizinizi bırakana kadar istediğiniz an ücretsiz iptal edebilirsiniz. Ödeme dükkanda alındığı için iptal ettiğinizde sizden hiçbir tahsilat yapılmaz. Valiz teslim alındıktan sonra iptal edilemez.",
     "a3Onsite": "Ödemeyi bagajınızı bıraktığınız dükkanda yaparsınız — nakit veya esnafın kartlı ödeme cihazıyla. Rezervasyon sırasında kart bilgisi istenmez. Online ödeme yakında devreye alınacak; sitede duyururuz."
@@ -1814,6 +1814,7 @@
   "Insurance": {
     "title": "Bagaj Güvencesi",
     "subtitle": "Seyahat hafifler, içiniz rahat eder. BagajPark rezervasyonlarında platform kurallarına göre çanta başına güvence uygulanır.",
+    "subtitleInactive": "Platform güvencesi henüz devreye alınmadı. Bu sayfa, devreye alındığında geçerli olacak kapsamı ve bugün de işleyen teslim kaydı ile anlaşmazlık sürecini anlatır.",
     "badge": "GÜVENLİK MÜKEMMELLİĞİ",
     "heroTitle": "Transit Güvence",
     "heroTitle2": "Koruması",

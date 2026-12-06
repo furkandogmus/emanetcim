@@ -23,7 +23,7 @@ const TR: Record<GuestStaticSeoKey, { title: string; description: string }> = {
   contact: {
     title: "İletişim",
     description:
-      "BagajPark destek: sorularınız, rezervasyon ve operasyon için WhatsApp ve e-posta. 7/24 yanınızdayız.",
+      "BagajPark destek: sorularınız, rezervasyon ve operasyon için WhatsApp ve e-posta; en kısa sürede dönüş yaparız.",
   },
   faq: {
     title: "Sıkça Sorulan Sorular",

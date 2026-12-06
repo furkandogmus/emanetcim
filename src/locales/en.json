@@ -1738,7 +1738,7 @@
     "q7": "Are there bag sizes?",
     "a7": "Yes. We use S, M and XL slots with different daily rates. Choose the size that matches your luggage. Oversized or unusual items may need partner approval — ask support before booking.",
     "q8": "Do you accept cash?",
-    "a8": "No. Only online card payments (and future wallet options) are accepted. This keeps a clear payment trail and aligns with platform protection rules.",
+    "a8": "No. Only online card payments (and future wallet options) are accepted. This keeps a clear payment trail.",
     "a8Onsite": "Yes. You pay at the shop where you drop off your bags, in cash or on the shop's card terminal.",
     "a2Onsite": "You can cancel for free anytime until you drop off your bags. Because payment is taken at the shop, you are never charged if you cancel. Once the shop has taken your bags, the booking can no longer be cancelled.",
     "a3Onsite": "You pay at the shop where you drop off your luggage — in cash or on the partner's card terminal. No card details are asked for when you book. Online payment is coming soon; we'll announce it on the site."
@@ -1814,6 +1814,7 @@
   "Insurance": {
     "title": "Storage Protection",
     "subtitle": "Travel light with peace of mind. BagajPark bookings include per-bag protection under platform terms.",
+    "subtitleInactive": "Platform protection is not active yet. This page describes the coverage that will apply once it launches, and the handover record and dispute process that already work today.",
     "badge": "SECURITY EXCELLENCE",
     "heroTitle": "Transit Trust",
     "heroTitle2": "Guarantee",
