@@ -560,6 +560,10 @@ jobs:
           docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
           docker buildx imagetools inspect "$IMAGE:latest"
 
+      # Migrasyon `up -d`den ONCE, yeni imajla tek seferlik kosar (scripts/migrate.sh).
+      # Basarisizsa `set -e` komutu orada keser: eski web konteyneri ayakta kalir.
+      # Not: `latest` bu noktada yeni imaji gosteriyor; duzeltme ileri yonde yapilir
+      # (ops/README.md § Deploy, "Migrasyon").
       - name: SSM Run Command ile deploy et
         run: |
           set -e
@@ -580,6 +584,7 @@ jobs:
               "bash scripts/secrets-render.sh --prefix ${{ vars.SSM_APP_PARAMETER_PREFIX }} --out /opt/emanetci/docker-compose.env --manifest /opt/emanetci/secrets.manifest",
               "docker rm -f $(docker ps -aq --filter name=_emanetci-) 2>/dev/null || true",
               "docker compose --env-file docker-compose.env pull web --quiet",
+              "bash scripts/migrate.sh --app-dir /opt/emanetci --apply",
               "docker compose --env-file docker-compose.env up -d --no-build",
               "docker compose --env-file docker-compose.env exec -T nginx nginx -t",
               "docker compose --env-file docker-compose.env restart nginx",

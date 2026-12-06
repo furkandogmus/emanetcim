@@ -13,7 +13,7 @@ koşar. Yerelde iki tarif var.
 |---|---|---|
 | `postgres` | `postgis/postgis:16-3.4-alpine` | Host'ta `127.0.0.1:5433` (konteyner içi `postgres:5432`) |
 | `redis` | `redis:7-alpine` | Rate limit sayaçları; kalıcılık kapalı |
-| `web` | `ghcr.io/furkandogmus/emanetcim:latest` (`build: .` ile yerelde derlenir) | Başlarken `prisma migrate deploy` koşar, başarısızsa açılmaz (`scripts/docker-entrypoint.sh`) |
+| `web` | `ghcr.io/furkandogmus/emanetcim:latest` (`build: .` ile yerelde derlenir) | `node` kullanıcısıyla (root değil) koşar. Açılışta migrasyon **koşmaz**: `docker compose run --rm web migrate` ile ayrıca (`scripts/docker-entrypoint.sh`, `scripts/migrate.sh`) |
 | `nginx` | `nginx:1.27-alpine` | **Yalnızca üretim**: 80'i `https://bagajpark.com`'a yönlendirir, 443 için sunucudaki Cloudflare sertifikasını ister. Yerelde açılmaz |
 
 **Günlük yol: yalnızca Postgres Docker'da**
@@ -27,7 +27,8 @@ npm run dev
 ```
 
 **Tam yığın:** `cp docker-compose.override.example.yml docker-compose.override.yml` (web:3000'i
-host'a açar), sonra `docker compose --env-file docker-compose.env up -d postgres redis web`.
+host'a açar), sonra `docker compose --env-file docker-compose.env run --rm web migrate` ve
+`docker compose --env-file docker-compose.env up -d postgres redis web`.
 
 - **Auth adresleri:** `AUTH_URL` ve `NEXT_PUBLIC_APP_URL` boşsa Auth.js adresi `Host` /
   `X-Forwarded-*`'tan üretir. Sabit alan adında ikisini ona ayarla; ngrok gibi bir tünelde
@@ -63,7 +64,8 @@ deploy eder.
    nedenini PR'a yaz. Ayrı `hotfix/` akışı yok.
 
 **Migrasyon:** şemayı daraltan değişiklik kodla aynı PR'a girmez. Önce geriye uyumlu genişlet,
-eski yapıyı sonraki PR'da kaldır: deploy sırasında eski imaj yeni şemayla birkaç dakika çalışır.
+eski yapıyı sonraki PR'da kaldır: deploy migrasyonu `up -d`'den önce koşturur, yani eski imaj
+yeni şemayla trafik taşırken migrasyon uygulanır.
 
 **Bitti tanımı (her PR):** `npm run typecheck && npm run lint && npm test`; mobil
 dokunulduysa `cd mobile-expo && npm run verify`; mandal tavanı yükselmedi; migrasyon varsa
@@ -86,6 +88,7 @@ push/PR → main
             └─ verify  "Dogrula (lint, tip, test, e2e)" — zorunlu toplayıcı
    image    (yalnız main push) verify ile paralel; yalnız sha-<sha> etiketi
    deploy   needs: verify, checks, e2e, image → latest'i doğrulanmış digest'e taşır → S3 + SSM
+            (sunucuda: pull → scripts/migrate.sh → up -d → nginx -t)
 ```
 
 `mobile-expo-ci.yml` (`Expo dogrulama (tip, lint, test)`) yol filtreli, zorunlu değil;
@@ -110,6 +113,10 @@ Neden böyle (her biri bir olaydan):
   `up -d`'den sonra yine `nginx -t`; geçmezse deploy kırmızı düşer.
 - **İptal job seviyesinde, deploy asla iptal edilmez** ve `deploy-production` grubunda sırayla
   koşar: yarıda kesilen deploy sunucuyu yarı güncellenmiş bırakır.
+- **Migrasyon açılışta değil, deploy adımında** (2026-12-06). Eskiden entrypoint her konteyner
+  açılışında `migrate deploy` koşuyordu: bozuk migrasyon prod'u crash-loop'a sokardı ve eski
+  konteyner çoktan durmuş olurdu. Şimdi `scripts/migrate.sh` yeni imajla tek seferlik koşar;
+  düşerse SSM betiği orada durur, eski konteyner ayakta kalır.
 - Her job'da `timeout-minutes`; `node_modules` lockfile + Node sürümü hash'iyle önbellekte.
 
 **Actions kotası:** repo 2026-11-23'ten beri public, standart koşucular ücretsiz. Private
