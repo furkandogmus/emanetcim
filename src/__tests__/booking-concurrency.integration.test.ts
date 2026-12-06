@@ -33,6 +33,8 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
   let createGuestBooking: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let modifyBooking: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let applyBagRevision: any;
   const suf = `cc-${Date.now()}`;
   const userIds: string[] = [];
   const shopIds: string[] = [];
@@ -86,10 +88,45 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
     return c;
   };
 
+  /*
+    Kilit sirasini zorlar: ayri bir baglanti dukkan kilidini tutar, cagiran
+    islemleri sirayla kuyruga sokar, `release` ile birakir. Yalniz bu
+    baglantinin bekledigi surecler sayilir (diger entegrasyon dosyalari ayni
+    DB'de paralel kosar).
+  */
+  const lockHolder = async (shopId: string) => {
+    const { Client } = await import("pg");
+    const holder = new Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    const pid = (holder as unknown as { processID: number }).processID;
+    const waiters = async () =>
+      (
+        await holder.query(
+          // Ikinci bekleyen holder'i degil birinciyi bekler (tuple kilidi): zincir izlenir.
+          `WITH RECURSIVE w(pid) AS (
+             SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))
+             UNION SELECT a.pid FROM pg_stat_activity a JOIN w ON w.pid = ANY(pg_blocking_pids(a.pid))
+           ) SELECT count(*)::int AS n FROM w`,
+          [pid],
+        )
+      ).rows[0].n as number;
+    await holder.query("BEGIN");
+    await holder.query(`SELECT 1 FROM "Shop" WHERE id = $1 FOR UPDATE`, [shopId]);
+    return {
+      waitFor: async (n: number) => {
+        for (let i = 0; i < 200 && (await waiters()) < n; i++) await new Promise((r) => setTimeout(r, 25));
+        expect(await waiters()).toBe(n);
+      },
+      release: () => holder.query("COMMIT"),
+      end: () => holder.end(),
+    };
+  };
+
   beforeAll(async () => {
     prisma = (await import("@/lib/db")).default;
     ({ createGuestBooking } = await import("@/services/booking/guest-checkout"));
     ({ modifyBooking } = await import("@/services/booking/lifecycle"));
+    ({ applyBagRevision } = await import("@/services/booking/bag-revision"));
     ownerId = (await prisma.user.create({ data: { email: `o-${suf}@test.local`, role: "PARTNER" } })).id;
     userIds.push(ownerId);
   });
@@ -185,38 +222,20 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
 
   it("degistirme, kilidi beklerken commit eden olusturmayi sayar: kapasite asilmaz", async () => {
     /*
-      Siralama zorlanir: ayri bir baglanti dukkan kilidini tutar, once
-      olusturma sonra degistirme kilit sirasina girer, kilit birakilir.
-      Olusturma commit eder, degistirme kilidi sonra alir. `Serializable`
+      Once olusturma, sonra degistirme kuyruga girer. `Serializable`
       degistirmenin anlik goruntusu kilit beklenirken alinmis olurdu ve
       kapasite 5'e 6 valiz yazilirdi (capacity-lock.ts).
     */
-    const { Client } = await import("pg");
     const shopId = await shop(5);
     const [owner, other, late] = await guests(3);
     const first = await book(owner, shopId);
     expect(first.ok).toBe(true);
     expect((await book(other, shopId, { bagCountM: 3 })).ok).toBe(true);
 
-    const holder = new Client({ connectionString: process.env.DATABASE_URL });
-    await holder.connect();
-    // Sorgu metni hazir ifadelerde eski kalabiliyor; kilit bekleyen her baglanti sayilir.
-    const waiters = async () =>
-      (
-        await holder.query(
-          `SELECT count(*)::int AS n FROM pg_stat_activity
-            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`,
-        )
-      ).rows[0].n as number;
-    const waitFor = async (n: number) => {
-      for (let i = 0; i < 200 && (await waiters()) < n; i++) await new Promise((r) => setTimeout(r, 25));
-      expect(await waiters()).toBe(n);
-    };
+    const lock = await lockHolder(shopId);
     try {
-      await holder.query("BEGIN");
-      await holder.query(`SELECT 1 FROM "Shop" WHERE id = $1 FOR UPDATE`, [shopId]);
       const create = book(late, shopId);
-      await waitFor(1);
+      await lock.waitFor(1);
       const modify = modifyBooking(first.booking.id, owner, {
         checkInTime: checkIn,
         checkOutTime: checkOut,
@@ -224,14 +243,58 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
         bagCountM: 2,
         bagCountXl: 0,
       });
-      await waitFor(2);
-      await holder.query("COMMIT");
+      await lock.waitFor(2);
+      await lock.release();
 
       expect((await create).ok).toBe(true);
       expect(await modify).toMatchObject({ ok: false, code: "CAPACITY" });
       expect(await bagsAt(shopId)).toBe(5);
     } finally {
-      await holder.end();
+      await lock.end();
+    }
+  }, 60_000);
+
+  it("valiz duzeltmesi, kilidi once alan degistirmenin yeni penceresini sayar", async () => {
+    /*
+      Degistirme rezervasyonu W1'den dolu W2'ye tasir, ardindan ayni
+      rezervasyona valiz eklenir. Duzeltme kilitten once okudugu W1'i sayarsa
+      W2'ye 4 + 3 = 7 valiz yazilir (kapasite 5) ve tutar W1'den hesaplanir.
+    */
+    const shopId = await shop(5);
+    const [owner, other] = await guests(2);
+    const w2In = new Date(checkOut.getTime() + 2 * 3600_000);
+    const w2Out = new Date(w2In.getTime() + 4 * 3600_000);
+    const target = await book(owner, shopId);
+    expect(target.ok).toBe(true);
+    expect((await book(other, shopId, { bagCountM: 4, checkInTime: w2In, checkOutTime: w2Out })).ok).toBe(true);
+    await prisma.booking.update({ where: { id: target.booking.id }, data: { status: "APPROVED" } });
+
+    const lock = await lockHolder(shopId);
+    try {
+      const modify = modifyBooking(target.booking.id, owner, {
+        checkInTime: w2In,
+        checkOutTime: w2Out,
+        bagCountS: 0,
+        bagCountM: 1,
+        bagCountXl: 0,
+      });
+      await lock.waitFor(1);
+      const revise = applyBagRevision(
+        target.booking.id,
+        { id: ownerId, role: "PARTNER" },
+        { counts: { bagCountS: 0, bagCountM: 3, bagCountXl: 0 }, source: "web" },
+      );
+      await lock.waitFor(2);
+      await lock.release();
+
+      expect(await modify).toMatchObject({ ok: true });
+      expect(await revise).toMatchObject({ ok: false, code: "INVALID_STATUS" });
+      const after = await prisma.booking.findUnique({ where: { id: target.booking.id } });
+      expect(after.bagCountM).toBe(1);
+      expect(after.checkInTime.getTime()).toBe(w2In.getTime());
+      expect(await bagsAt(shopId)).toBe(5);
+    } finally {
+      await lock.end();
     }
   }, 60_000);
 });

@@ -419,18 +419,53 @@ export async function applyBagRevision(
     */
     const yeniToplam = totals.bagCountS + totals.bagCountM + totals.bagCountXl;
     const slotSonucu = await withShopCapacityLock(booking.shopId, async (tx) => {
+      /*
+        KILITTEN SONRA TAZE OKUMA (2026-12-06, PG16'da yeniden uretildi). Yukaridaki
+        her sey kilitten ONCE okundu. Kilidi once bekleyen bir degistirme
+        pencereyi W1'den W2'ye tasiyip commit ederse eski pencere bos sayilir ve
+        valiz dolu W2'ye yazilir (5 kapasitede 7); tutar da W1'in gun sayisiyla
+        hesaplanmis olur ve degistirmenin yazdigi tutari ezer. Pencere, valiz ya
+        da tutar degistiyse yeniden fiyatlamak yerine reddedilir: fiyat modeli
+        (anlik goruntu, kilitli indirim, check-in sonrasi onay kapisi) kilit
+        disinda kuruldu. `INVALID_STATUS` web'de "durum degisti, yenileyip tekrar
+        deneyin" metnine duser.
+      */
+      const taze = await tx.booking.findUnique({
+        where: { id: bookingId },
+        select: {
+          status: true,
+          checkInTime: true,
+          checkOutTime: true,
+          bagCountS: true,
+          bagCountM: true,
+          bagCountXl: true,
+          totalPrice: true,
+          shop: { select: { capacity: true } },
+        },
+      });
+      if (!taze || !isRevisable(taze.status)) return { ok: false as const, code: 'INVALID_STATUS' as const };
+      if (
+        taze.checkInTime.getTime() !== booking.checkInTime.getTime() ||
+        taze.checkOutTime.getTime() !== booking.checkOutTime.getTime() ||
+        taze.bagCountS !== booking.bagCountS ||
+        taze.bagCountM !== booking.bagCountM ||
+        taze.bagCountXl !== booking.bagCountXl ||
+        moneyToNumber(taze.totalPrice) !== previousTotal
+      ) {
+        return { ok: false as const, code: 'INVALID_STATUS' as const };
+      }
       try {
         await assertCapacityTx(
           tx,
-          booking.shop,
+          taze.shop,
           booking.shopId,
-          booking.checkInTime,
-          booking.checkOutTime,
+          taze.checkInTime,
+          taze.checkOutTime,
           yeniToplam,
           bookingId,
         );
       } catch (e) {
-        if (e instanceof BookingCapacityExceededError) return { ok: false as const };
+        if (e instanceof BookingCapacityExceededError) return { ok: false as const, code: 'CAPACITY_EXCEEDED' as const };
         throw e;
       }
 
@@ -452,10 +487,10 @@ export async function applyBagRevision(
 
     if (!slotSonucu.ok) {
       logger.warn(
-        { bookingId, yeniToplam, shopId: booking.shopId },
-        "bag_revision_capacity_exceeded",
+        { bookingId, yeniToplam, shopId: booking.shopId, code: slotSonucu.code },
+        slotSonucu.code === 'CAPACITY_EXCEEDED' ? "bag_revision_capacity_exceeded" : "bag_revision_stale_after_lock",
       );
-      return { ok: false, code: 'CAPACITY_EXCEEDED' };
+      return { ok: false, code: slotSonucu.code };
     }
 
     await bookingEventService
