@@ -9,6 +9,11 @@ import { getGuestStaticSeo } from "@/lib/guest-static-seo";
 import { getSiteBaseUrl } from "@/lib/site-urls";
 import { socialMetadata } from "@/lib/social-metadata";
 import { serializeJsonLd } from "@/lib/json-ld-script";
+import { isInsuranceEnabled } from "@/lib/commerce-context";
+import { getPricingRulesForStaticRender } from "@/lib/platform-settings";
+
+/** Güvence ayarı admin panelden değişir; insurance sayfasıyla aynı süre. */
+export const revalidate = 120;
 
 export async function generateMetadata({
   params,
@@ -44,13 +49,23 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
    * Artık `PAYMENT_PROVIDER` ne diyorsa metin onu söyler.
    */
   const paymentCopy = getPaymentCopyMode();
-  const guestFaqIds = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+  /*
+    Güvence kapalıyken a1 "10.000 TL'ye kadar güvence geçerlidir" diyor, q5 de
+    ödemedeki güvence satırını anlatıyordu; ikisi de karşılıksızdı (2026-12-06).
+    a8 ("yalnızca online kart") ödeme dükkandayken yanlıştı, a2/a3 gibi moda bağlandı.
+  */
+  const insuranceEnabled = isInsuranceEnabled(await getPricingRulesForStaticRender());
+  const guestFaqIds = insuranceEnabled
+    ? ([1, 2, 3, 4, 5, 6, 7, 8] as const)
+    : ([1, 2, 3, 4, 6, 7, 8] as const);
+  const answerKey = (idx: number): string => {
+    if (idx === 2 || idx === 3 || idx === 8) return paymentCopyKey(`a${idx}`, paymentCopy);
+    if (idx === 1 && !insuranceEnabled) return "a1NoInsurance";
+    return `a${idx}`;
+  };
   const faqItems = guestFaqIds.map((idx) => ({
     question: t(`q${idx}` as "q1"),
-    answer:
-      idx === 2 || idx === 3
-        ? t(paymentCopyKey(`a${idx}`, paymentCopy) as "a1")
-        : t(`a${idx}` as "a1"),
+    answer: t(answerKey(idx) as "a1"),
   }));
   const faqJsonLd = buildFaqPageJsonLd(faqItems);
 

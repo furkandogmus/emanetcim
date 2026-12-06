@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { shopService } from '@/services/ShopService';
 import { getPricingRules } from '@/lib/platform-settings';
 import { roundedSlotPrices } from '@/lib/bag-pricing';
+import { isInsuranceEnabled } from '@/lib/commerce-context';
 import SearchClient from '@/components/guest/SearchClient';
 import type { Metadata } from 'next';
 import {
@@ -141,6 +142,7 @@ export default async function SearchPage({
       initialSearchQuery={initialQuery}
       searchCenter={{ lat: center.lat, lng: center.lng }}
       hasExplicitCenter={center.explicit}
+      insuranceEnabled={isInsuranceEnabled(rules)}
     />
   );
 }

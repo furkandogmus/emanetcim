@@ -46,8 +46,7 @@ export async function generateMetadata({
   /*
     ACIKLAMA `SEO.description`TAN, `Guest.heroSubtitle`TEN DEGIL.
 
-    `heroSubtitle` ana sayfada GORUNEN kahraman metni: "Dunyanin dort bir
-    yaninda valiz emanet noktalari." -- 48 karakter. Meta aciklamasi olarak da
+    `heroSubtitle` ana sayfada GORUNEN kisa kahraman metni (~50 karakter). Meta aciklamasi olarak da
     kullanilinca sitenin en cok paylasilan sayfasi arama sonucunda yarim satir
     kaliyordu, oysa `layout.tsx` zaten 230 karakterlik dolu bir aciklama
     tasiyor ve ana sayfa onu EZIYORDU.
@@ -264,10 +263,15 @@ export default async function GuestPage({ params }: { params: Promise<{ locale: 
             Vertoe bu yuzden kapandi) -- bu bizim yapisal, ucretsiz farkimiz.
           */}
           <ul className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-bold text-gray-500 sm:text-xs">
-            <li className="flex items-center gap-1.5">
-              <ShieldCheck size={14} className="text-orange-600" aria-hidden />
-              {t("homeTrustBadgeInsurance")}
-            </li>
+            {/* Güvence rozeti yalnızca güvence gerçekten açıkken: 2026-12-06'da canlıda
+                `insuranceFeeTry = 0` iken bu rozet hero'da "10.000 TL'ye kadar güvence"
+                diyordu, /insurance sayfası ise "etkin değil". */}
+            {insuranceEnabled ? (
+              <li className="flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-orange-600" aria-hidden />
+                {t("homeTrustBadgeInsurance")}
+              </li>
+            ) : null}
             <li className="flex items-center gap-1.5">
               <Store size={14} className="text-orange-600" aria-hidden />
               {t("homeTrustBadgePayAtShop")}

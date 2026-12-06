@@ -49,7 +49,6 @@ export default function Header() {
   const navCopy = {
     explore: tCommon("navExplore"),
     becomePartner: tCommon("navBecomePartner"),
-    insurance: tCommon("navInsurance"),
     blog: "Blog",
     navLabel: tCommon("navMainLabel"),
     secondaryLabel: tCommon("navSecondaryLabel"),
@@ -119,7 +118,8 @@ export default function Header() {
         {!hideGuestBookingNav && (
           <nav aria-label={navCopy.navLabel} className="hidden md:flex items-center gap-5">
             <NavLink href="/search">{navCopy.explore}</NavLink>
-            <NavLink href="/insurance">{navCopy.insurance}</NavLink>
+            {/* /insurance burada yok: güvence etkin değilken ana menüde onu bir avantaj
+                gibi sunuyordu (2026-12-06). Sayfa footer'da "politika" olarak duruyor. */}
             {/* 2026-08-21: /register (rolsuz) -> /partners — footer'daki "Esnafımız Olun" ile
                 aynı tek tanıtım/başvuru funnel'ına hizalandı, bkz. UX_AUDIT_BOUNCE_COMPARISON */}
             {/*
