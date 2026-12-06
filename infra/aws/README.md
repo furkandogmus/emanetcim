@@ -49,7 +49,7 @@ sertifikasının yanlışlıkla silinmesini engeller.
 
 ## Ön koşullar
 
-- `terraform >= 1.9`
+- `terraform >= 1.10` (S3 backend `use_lockfile`); state uzakta, § Uzak state
 - `aws` CLI, **`personal-prod`** profili yapılandırılmış — canlı hesap (710882445040, 2026-10-25'ten beri):
   ```bash
   aws sts get-caller-identity --profile personal-prod --query Account --output text
@@ -106,7 +106,7 @@ olursa bu listeden yeniden üretilebilir.
 
 ```bash
 cd infra/aws/bootstrap
-terraform init
+terraform init -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="profile=personal-prod"
 terraform plan   # cert/key değerleri (sensitive) plan çıktısında GÖRÜNMEZ
 terraform apply
 terraform output backup_bucket_name
@@ -117,7 +117,7 @@ terraform output tls_cert_parameter_name
 
 ```bash
 cd infra/aws/stack
-terraform init
+terraform init -backend-config="bucket=$TF_STATE_BUCKET" -backend-config="profile=personal-prod"
 terraform plan -var="allowed_ssh_cidr=<senin-ip>/32"
 terraform apply -var="allowed_ssh_cidr=<senin-ip>/32"
 terraform output ssh_command
@@ -342,11 +342,121 @@ bu belgenin Terraform bölümlerinde.
 9. Eski hesabı boşalt: workspace `destroy` (EIP önce state'ten çıkarılır), bucket'ları
    arşivle ve sil, SSM parametrelerini sil.
 
+## Uzak state (S3)
+
+Her iki kök (`bootstrap/`, `stack/`) `backend "s3"` taşır (`providers.tf`): `use_lockfile = true`
+(DynamoDB tablosu yok, Terraform >= 1.10), `encrypt = true`. Kova adı ve profil koda yazılmaz,
+`init`'te verilir; `.terraform/` içinde hatırlanır. Workspace'ler kovada
+`env:/<workspace>/<kök>/terraform.tfstate` olur. Kova canlı hesapta durur (`personal-prod`); eski
+hesapların workspace'leri de oraya taşınır, onların provider profili değişmez.
+
+State **sır taşır**: `bootstrap` state'i TLS özel anahtarını (SSM parametresinin değeri) düz metin
+içerir. Kova bu yüzden özel, sürümlü, şifreli ve yalnızca TLS ile erişilir.
+
+Bu kod merge edildikten sonra geçiş yapılmamış bir dizinde `terraform plan` "Backend
+initialization required" ile durur. Zararsız; aşağıdaki adımları yapın.
+
+### Sahibin adımları (bir kez, sırayla)
+
+**0. Kimlik ve yedek.** Geçişten önce yerel state'in şifreli bir kopyası:
+
+```bash
+export AWS_PROFILE=personal-prod
+aws sts get-caller-identity --query Account --output text   # canlı hesap (§ Ön koşullar)
+cd infra/aws
+# glob .backup'lari ve terraform.tfstate.d/ (workspace'ler) dizinini de kapsar
+tar czf - bootstrap/terraform.tfstate* stack/terraform.tfstate* \
+  | age -r <age-genel-anahtarin> > ~/bagajpark-tfstate-yedek-$(date +%F).tar.gz.age
+```
+
+**1. Kovayı oluştur** (CLI, Terraform'suz: kovanın kendi state'i olmasın diye):
+
+```bash
+TF_STATE_BUCKET="bagajpark-tfstate-$(openssl rand -hex 4)"
+echo "$TF_STATE_BUCKET"   # not al; her init'te gerekir
+
+aws s3api create-bucket --bucket "$TF_STATE_BUCKET" --region eu-central-1 \
+  --create-bucket-configuration LocationConstraint=eu-central-1
+aws s3api put-public-access-block --bucket "$TF_STATE_BUCKET" \
+  --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-ownership-controls --bucket "$TF_STATE_BUCKET" \
+  --ownership-controls 'Rules=[{ObjectOwnership=BucketOwnerEnforced}]'
+aws s3api put-bucket-versioning --bucket "$TF_STATE_BUCKET" \
+  --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket "$TF_STATE_BUCKET" \
+  --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
+aws s3api put-bucket-policy --bucket "$TF_STATE_BUCKET" --policy "{
+  \"Version\":\"2012-10-17\",
+  \"Statement\":[{\"Sid\":\"DenyInsecureTransport\",\"Effect\":\"Deny\",\"Principal\":\"*\",
+    \"Action\":\"s3:*\",
+    \"Resource\":[\"arn:aws:s3:::$TF_STATE_BUCKET\",\"arn:aws:s3:::$TF_STATE_BUCKET/*\"],
+    \"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"
+```
+
+Doğrula (dördü de beklenen değeri vermeli):
+
+```bash
+aws s3api get-bucket-versioning --bucket "$TF_STATE_BUCKET" --query Status --output text   # Enabled
+aws s3api get-bucket-encryption --bucket "$TF_STATE_BUCKET" \
+  --query 'ServerSideEncryptionConfiguration.Rules[0].ApplyServerSideEncryptionByDefault.SSEAlgorithm' \
+  --output text                                                                              # AES256
+aws s3api get-public-access-block --bucket "$TF_STATE_BUCKET" \
+  --query 'PublicAccessBlockConfiguration' --output text                                     # True x4
+aws s3api get-bucket-policy-status --bucket "$TF_STATE_BUCKET" \
+  --query PolicyStatus.IsPublic --output text                                                # False
+```
+
+**2. Her kökü taşı** (önce `bootstrap`, sonra `stack`; ikisinde de aynı):
+
+```bash
+cd infra/aws/bootstrap            # sonra: cd ../stack
+terraform workspace show          # hesap3
+terraform state list | wc -l      # sayıyı not al
+
+terraform init -migrate-state \
+  -backend-config="bucket=$TF_STATE_BUCKET" \
+  -backend-config="profile=personal-prod"
+# "Do you want to migrate all workspaces to "s3"?" -> yes
+# "Do you want to copy existing state to the new backend?" -> yes
+```
+
+**3. Doğrula** (her kökte):
+
+```bash
+terraform workspace list          # default, hesap2, hesap3 (* hesap3)
+terraform state list | wc -l      # 2. adımdaki sayıyla aynı
+terraform plan                    # stack: -var="allowed_ssh_cidr=<senin-ip>/32"; beklenen "No changes"
+aws s3 ls "s3://$TF_STATE_BUCKET" --recursive   # env:/hesap3/<kök>/terraform.tfstate
+```
+
+Plan "No changes" demiyorsa **apply etmeyin**. Geri dönüş: `backend "s3"` bloğunu geçici olarak
+yoruma alıp `terraform init -migrate-state` (state S3'ten local'e kopyalanır); yerel kopyalar ve
+0. adımdaki yedek de 4. adıma kadar duruyor.
+
+**4. Yerel state'i sil** (yalnızca iki kökte de 3. adım temizse):
+
+```bash
+cd infra/aws
+rm -f  bootstrap/terraform.tfstate bootstrap/terraform.tfstate.backup bootstrap/terraform.tfstate.*.backup
+rm -rf bootstrap/terraform.tfstate.d
+rm -f  stack/terraform.tfstate stack/terraform.tfstate.backup stack/terraform.tfstate.*.backup
+rm -rf stack/terraform.tfstate.d
+terraform -chdir=stack state list | head -3   # hâlâ S3'ten okumalı
+```
+
+0. adımdaki şifreli yedek, kovanın sürümlemesi bir kez çalıştığı görülene kadar (bir sonraki
+`apply` sonrası `aws s3api list-object-versions`) çevrimdışı saklanır, sonra silinir.
+
+**Başka makinede:** `TF_STATE_BUCKET` değerini bilip `terraform init -backend-config=...` yeter;
+kilit `use_lockfile` ile kovadaki `.tflock` nesnesidir, iki `apply` aynı anda koşamaz.
+
 ## Bilinen sınırlamalar
 
-- **State local'de tutulur** (S3 backend yok) — sadece bu makineden `apply`/`destroy`
-  edilebilir. Tek geliştirici için kabul edilebilir; ekip büyürse S3+DynamoDB backend'e
-  geçilmeli. State dosyaları git'e girmez (`.gitignore` → `infra/**/*.tfstate*`).
+- **State uzakta, S3'te** (2026-12-06 kodu; geçiş sahibin elinde, § Uzak state). Geçiş
+  yapılana kadar state yalnızca sahibin dizüstündedir ve o disk giderse altyapı Terraform'dan
+  kopar. State dosyaları git'e girmez (`.gitignore` → `infra/**/*.tfstate*`).
 - **Elastic IP her `stack` yeniden kurulduğunda değişir** — DNS güncellemesi elle.
 - `docker-compose.env` Terraform'a hiç girmez — değerler SSM'de, dosya deploy'da üretilir.
 
