@@ -94,7 +94,7 @@ describe("retryOnWriteConflict", () => {
 
 describe("Serializable islemler retry ile sarili", () => {
   it.each([
-    ["src/services/booking/create.ts", 2],
+    ["src/services/booking/create.ts", 1],
     ["src/services/booking/lifecycle.ts", 1],
   ])("%s icindeki %i islem sarili", (rel, adet) => {
     const src = stripComments(readFileSync(join(process.cwd(), rel), "utf-8"));

@@ -208,12 +208,12 @@ describe("generateSlotsForShop", () => {
 });
 
 describe("occupyingBookingWhere", () => {
-  it("musaitlik, kilit ve uzlastirma ayni tanimi kullaniyor", async () => {
+  it("musaitlik ve uzlastirma ayni tanimi kullaniyor", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync("src/services/SlotService.ts", "utf8");
     // Durum listesi yalnizca yardimcinin icinde yaziliyor.
     expect(src.match(/"PAID", "CHECKED_IN", "APPROVED"/g)).toHaveLength(1);
-    expect((src.match(/occupyingBookingWhere\(now\)/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    expect((src.match(/occupyingBookingWhere\(now\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
 });
 

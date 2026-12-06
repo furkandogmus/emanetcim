@@ -65,8 +65,6 @@ export type CreateInitialBookingInput = {
    * sey, is kuralinin degil.
    */
   locale?: string | null;
-  /** Time-slot based: if provided, slot IDs to reserve instead of datetime pair */
-  slotIds?: string[];
   /**
    * Rezervasyonun YARATILDIGI durum. Verilmezse `PENDING`.
    * Misafir akislari `APPROVED` gecer — gerekce `src/services/booking/create.ts`.

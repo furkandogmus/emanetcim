@@ -36,7 +36,8 @@ import { getPricingRules } from '@/lib/platform-settings';
 import { readPricingSnapshot } from '@/lib/pricing-snapshot';
 import { computeAuthoritativeCheckoutTotals } from '@/lib/booking-server-price';
 import { bookingEventService } from '@/services/BookingEventService';
-import { updateReservedBags } from '@/services/SlotService';
+import { assertCapacityTx } from '@/services/booking/create';
+import { BookingCapacityExceededError } from '@/services/booking/errors';
 import { notificationService } from '@/services/NotificationService';
 import { bookingNotificationEmail } from '@/services/booking/guest-contact';
 import { DEFAULT_NOTIFICATION_LOCALE } from '@/lib/request-locale';
@@ -309,7 +310,7 @@ export async function applyBagRevision(
       esnaf hicbir sey degismedigini sanir.
 
       Bu ayrica kapasite kontrolunu ETKISIZ birakiyordu: kirpma ondan once
-      oldugu icin `updateReservedBags`a her zaman sigan bir sayi gidiyordu.
+      oldugu icin kapasite kapisina her zaman sigan bir sayi gidiyordu.
 
       Sinir asildiginda dogru cevap kirpmak degil REDDETMEK. Mobil uc zaten
       oyle yapiyor (`z.number().max(20)`); servis kirpiyordu -- ayni girdi iki
@@ -401,28 +402,37 @@ export async function applyBagRevision(
     }
 
     /*
-      SLOT DEFTERI DE GUNCELLENIR -- ve TEK ISLEMDE.
+      KAPASITE KONTROLU -- ve TEK ISLEMDE.
 
-      Onceki hali yalnizca `Booking.bagCount*`i yaziyordu. Ama musaitlik hesabi
-      slot tabanli rezervasyonlarda `ReservationSlot.bagCount` toplamini okuyor;
-      `Booking.bagCount*` yalnizca slotu OLMAYAN eski kayitlar icin. Yani valiz
-      sayisi artiyor, defter eski kaliyor ve dukkan AYNI kapasiteyi ikinci kez
-      satabiliyordu:
+      2026-09-02'den beri kontrol `updateReservedBags`teydi ve YALNIZCA slot
+      defteri (`ReservationSlot`) olan rezervasyonlara bakiyordu. Prod'da o
+      tablo bostu, yani gercekte HICBIR revizyon kapasiteye bakilmadan
+      uygulaniyordu: esnaf sayiyi dukkan kapasitesinin ustune cikarabiliyordu.
+      Slot defteri 2026-12-06'da kaldirildi; kontrol artik olusturma ve
+      degistirme ile AYNI kapida (`assertCapacityTx`), rezervasyonun KENDI payi
+      sayimdan dusulerek. Dukkan satiri kilitlenir: olusturma da ayni satiri
+      kilitliyor, yani es zamanli bir rezervasyon ayni yeri iki kez alamaz.
 
-        kapasite 10 · A 2 valizle rezerve eder  -> defter: 2
-        esnaf 8 valize cikarir                  -> Booking: 8, defter: 2
-        sistem 8 yer bos sanir, B 8 valiz alir  -> dukkanda 16 valiz
-
-      Kapasite kontrolu de yoktu: esnaf sayiyi kapasitenin ustune cikarabiliyordu.
-      Ikisi `updateReservedBags` icinde, cunku ayni soruyu soruyorlar.
-
-      Tek transaction: defter guncellenip rezervasyon guncellenmeden surec
-      olurse, misafirin odedigi tutar ile yer kaplamasi ayrisirdi.
+      Tek transaction: kontrol ile yazim arasinda baska bir rezervasyon
+      giremesin, surec arada olurse tutar ile yer kaplamasi ayrismasin.
     */
     const yeniToplam = totals.bagCountS + totals.bagCountM + totals.bagCountXl;
     const slotSonucu = await prisma.$transaction(async (tx) => {
-      const defter = await updateReservedBags(tx, bookingId, yeniToplam);
-      if (!defter.ok) return defter;
+      await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${booking.shopId} FOR UPDATE`;
+      try {
+        await assertCapacityTx(
+          tx,
+          booking.shop,
+          booking.shopId,
+          booking.checkInTime,
+          booking.checkOutTime,
+          yeniToplam,
+          bookingId,
+        );
+      } catch (e) {
+        if (e instanceof BookingCapacityExceededError) return { ok: false as const };
+        throw e;
+      }
 
       await tx.booking.update({
         where: { id: bookingId },
@@ -442,12 +452,7 @@ export async function applyBagRevision(
 
     if (!slotSonucu.ok) {
       logger.warn(
-        {
-          bookingId,
-          yeniToplam,
-          slotStart: slotSonucu.slotStart,
-          available: slotSonucu.available,
-        },
+        { bookingId, yeniToplam, shopId: booking.shopId },
         "bag_revision_capacity_exceeded",
       );
       return { ok: false, code: 'CAPACITY_EXCEEDED' };

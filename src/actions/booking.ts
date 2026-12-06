@@ -51,8 +51,6 @@ export type CreateBookingInput = {
   referralCode?: string;
   /** Sunucu onizlemesinin gosterdigi toplam; verilirse ayrisan tutarla rezervasyon yazilmaz. */
   expectedTotal?: number;
-  /** Time-slot based: slot IDs to reserve */
-  slotIds?: string[];
 };
 
 /**
@@ -207,7 +205,6 @@ export async function createBookingAction(data: CreateBookingInput) {
       affiliateDiscountAmount: discounts.affiliateDiscountAmount,
       // Misafirin dili: rota zaten `[locale]` tasiyor, bildirimler bunu okur.
       locale: await getLocale(),
-      slotIds: data.slotIds,
       /*
         Doğrudan APPROVED: esnaf onayı beklenmez. Eskiden rezervasyon `PENDING`
         yaratılıp hemen ardından ham `booking.update` ile APPROVED yapılıyordu;

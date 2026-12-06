@@ -3,19 +3,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { BookingService } from "../services/BookingService";
 
 /**
- * İki rezervasyon yolunun kapasite doğruluğu.
+ * Rezervasyon kapasitesi: TEK muhasebe, ortusen `Booking` satirlari.
  *
- * Neden var (P1-2): iki yol iki AYRI kapasite doğruluğu kullanıyordu ve birbirini
- * görmüyordu.
- *   - Legacy yol örtüşen `Booking` satırlarını sayar, `ReservationSlot` YAZMAZ.
- *   - Slot yolu yalnızca `ReservationSlot` satırlarını sayardı.
- * Prod'da `ReservationSlot` tamamen boş (19 rezervasyona karşı 0 satır), yani her
- * mevcut rezervasyon slot yolu için görünmezdi ve slot yolu fiziksel dükkan
- * kapasitesini aşan rezervasyon alabilirdi. Fiziksel sonucu: dükkana sığandan
- * fazla bavul gelir.
+ * P1-2'de iki yol iki ayri dogruluk kullaniyordu (slot yolu `ReservationSlot`
+ * sayiyordu, prod'da bos). Slot yolu 2026-12-06'da kaldirildi; el yapimi bir
+ * istek `slotIds` gonderse de ayni kapidan gecer ve istenen pencere yazilir.
  */
 
-const { mockTx, mockPrisma, mockReserveSlots } = vi.hoisted(() => {
+const { mockTx, mockPrisma } = vi.hoisted(() => {
   const mockTx = {
     shop: { findUnique: vi.fn() },
     booking: {
@@ -23,14 +18,11 @@ const { mockTx, mockPrisma, mockReserveSlots } = vi.hoisted(() => {
       update: vi.fn().mockResolvedValue({ id: "new-booking" }),
       findMany: vi.fn().mockResolvedValue([]),
     },
-    shopTimeSlot: { findMany: vi.fn().mockResolvedValue([]) },
-    reservationSlot: { createMany: vi.fn() },
     $executeRaw: vi.fn().mockResolvedValue(0),
     $executeRawUnsafe: vi.fn().mockResolvedValue(0),
   };
   return {
     mockTx,
-    mockReserveSlots: vi.fn(),
     mockPrisma: {
       $transaction: vi.fn(async (fn: (tx: typeof mockTx) => Promise<any>) => fn(mockTx)),
       ...mockTx,
@@ -58,10 +50,6 @@ vi.mock("@/lib/platform-settings", () => ({
     platformHolidayDates: [],
   }),
   getPricingRulesCached: vi.fn(),
-}));
-vi.mock("@/services/SlotService", () => ({
-  reserveSlots: mockReserveSlots,
-  releaseSlots: vi.fn(),
 }));
 vi.mock("@/lib/qr-token", () => ({
   createQrToken: vi.fn().mockResolvedValue("token"),
@@ -92,7 +80,7 @@ function legacyBooking(bags: number) {
   return { bagCountS: 0, bagCountM: bags, bagCountXl: 0 };
 }
 
-describe("kapasite: fiziksel sınır her iki yolda da tutar", () => {
+describe("kapasite: fiziksel sınır", () => {
   const service = new BookingService();
 
   beforeEach(() => {
@@ -106,95 +94,34 @@ describe("kapasite: fiziksel sınır her iki yolda da tutar", () => {
     mockTx.booking.findMany.mockResolvedValue([]);
     mockTx.booking.create.mockResolvedValue({ id: "new-booking" });
     mockTx.booking.update.mockResolvedValue({ id: "new-booking" });
-    mockTx.shopTimeSlot.findMany.mockResolvedValue([{ id: "slot-1" }]);
-    mockReserveSlots.mockResolvedValue({
-      slots: [{ id: "slot-1" }],
-      data: [],
-      checkInTime: IN,
-      checkOutTime: OUT,
-    });
   });
 
-  it("legacy yol dükkan kapasitesini aşmaya izin vermez", async () => {
+  it("dükkan kapasitesini aşmaya izin vermez", async () => {
     mockTx.booking.findMany.mockResolvedValue([legacyBooking(8)]);
-
-    await expect(service.createInitialBooking(input(5) as any)).rejects.toThrow(
-      /kapasite/i,
-    );
-  });
-
-  it("SLOT yolu, LEGACY rezervasyonları artık görüyor — karışık mod aşırı rezervasyon", async () => {
-    // Bu, P1-2'nin ta kendisi: dukkanda legacy yolla 8 valiz var, ReservationSlot
-    // bos oldugu icin reserveSlots bunu GORMUYOR ve 5 valiz daha kabul ediyordu.
-    // 8 + 5 = 13 > 10 -> dukkana sigandan fazla bavul.
-    mockTx.booking.findMany.mockResolvedValue([legacyBooking(8)]);
-
-    await expect(
-      service.createInitialBooking(input(5, ["slot-1"]) as any),
-    ).rejects.toThrow(/kapasite/i);
-
-    // Slot rezervasyonu yapildi ama dukkan siniri devreye girip islemi durdurdu.
-    expect(mockReserveSlots).toHaveBeenCalled();
+    await expect(service.createInitialBooking(input(5) as any)).rejects.toThrow(/kapasite/i);
     expect(mockTx.booking.create).not.toHaveBeenCalled();
-  });
-
-  it("kapasite yeterliyse slot yolu normal çalışır", async () => {
-    mockTx.booking.findMany.mockResolvedValue([legacyBooking(3)]);
-
-    await expect(
-      service.createInitialBooking(input(5, ["slot-1"]) as any),
-    ).resolves.toBeTruthy();
-
-    expect(mockTx.booking.create).toHaveBeenCalled();
   });
 
   it("tam kapasitede kabul edilir, bir fazlasında reddedilir", async () => {
     mockTx.booking.findMany.mockResolvedValue([legacyBooking(7)]);
-    await expect(
-      service.createInitialBooking(input(3, ["slot-1"]) as any),
-    ).resolves.toBeTruthy();
-
-    vi.clearAllMocks();
-    mockTx.shop.findUnique.mockResolvedValue({
-      id: "shop-1", capacity: 10, pricePerDay: 50, pricePerHour: 10,
-    });
-    mockTx.shopTimeSlot.findMany.mockResolvedValue([{ id: "slot-1" }]);
-    mockReserveSlots.mockResolvedValue({
-      slots: [{ id: "slot-1" }], data: [], checkInTime: IN, checkOutTime: OUT,
-    });
+    await expect(service.createInitialBooking(input(3) as any)).resolves.toBeTruthy();
     mockTx.booking.findMany.mockResolvedValue([legacyBooking(7)]);
-
-    await expect(
-      service.createInitialBooking(input(4, ["slot-1"]) as any),
-    ).rejects.toThrow(/kapasite/i);
+    await expect(service.createInitialBooking(input(4) as any)).rejects.toThrow(/kapasite/i);
   });
 
-  it("slot yolu dükkan kontrolünü rezerve edilmiş pencereyle yapar, istenenle değil", async () => {
-    // reserveSlots pencereyi slot sinirlarina yuvarlayabilir; kaydedilen odur,
-    // dolayisiyla kapasite de onunla olculmeli.
-    const snappedIn = new Date(IN.getTime() + 15 * 60 * 1000);
-    const snappedOut = new Date(OUT.getTime() - 15 * 60 * 1000);
-    mockReserveSlots.mockResolvedValue({
-      slots: [{ id: "slot-1" }],
-      data: [],
-      checkInTime: snappedIn,
-      checkOutTime: snappedOut,
-    });
+  it("el yapimi `slotIds` ayni kapidan gecer, istenen pencere sorgulanir ve yazilir", async () => {
+    mockTx.booking.findMany.mockResolvedValue([legacyBooking(8)]);
+    await expect(service.createInitialBooking(input(5, ["slot-1"]) as any)).rejects.toThrow(/kapasite/i);
 
+    mockTx.booking.findMany.mockResolvedValue([]);
     await service.createInitialBooking(input(2, ["slot-1"]) as any);
-
-    /*
-      NIYET: kullanilan PENCERE dogru mu -- yani `snapped*` degerleri mi
-      sorgulaniyor. Onceki hal `where.AND`in TAM SEKLINI dogruluyordu ve bu
-      testi asiri hassas yapiyordu: 2026-09-01'de ortusme kosuluna "rafta duran
-      valiz" dali eklenince (cikis saati gecmis `CHECKED_IN` rezervasyonlar
-      kapasiteden dusulmuyordu) sekil degisti ve test, DAVRANIS dogru oldugu
-      halde kirildi. Artik degerler dogrulaniyor, dizilim degil.
-    */
-    const capacityQuery = mockTx.booking.findMany.mock.calls[0][0];
+    const capacityQuery = mockTx.booking.findMany.mock.calls.at(-1)![0];
     const and = capacityQuery.where.AND;
-    expect(and).toContainEqual({ checkInTime: { lt: snappedOut } });
+    expect(and).toContainEqual({ checkInTime: { lt: OUT } });
     const overlap = and.find((c: { OR?: unknown[] }) => Array.isArray(c.OR));
-    expect(overlap.OR).toContainEqual({ checkOutTime: { gt: snappedIn } });
+    expect(overlap.OR).toContainEqual({ checkOutTime: { gt: IN } });
+    const created = mockTx.booking.create.mock.calls.at(-1)![0].data;
+    expect(created).toMatchObject({ checkInTime: IN, checkOutTime: OUT });
+    expect(created).not.toHaveProperty("reservationSlots");
   });
 });

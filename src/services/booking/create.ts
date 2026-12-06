@@ -1,5 +1,5 @@
 /**
- * Rezervasyon olusturma: tarih penceresi / slot tabanli yol ve kapasite kilidi.
+ * Rezervasyon olusturma: tarih penceresi ve kapasite kilidi.
  *
  * `BookingService`'ten ayrildi (2026-08-22): 1186 satirlik sinif bes ayri
  * yasam dongusu adimini tasiyordu. Sinif cephe olarak kaldi; davranis ayni.
@@ -21,7 +21,6 @@ import { getPricingRules } from '@/lib/platform-settings';
 import { toPricingSnapshot } from '@/lib/pricing-snapshot';
 import type { PricingRules } from '@/lib/pricing-rules';
 import { moneyToNumber } from '@/lib/money';
-import { reserveSlots } from '@/services/SlotService';
 import { validateBookingStayWindow } from '@/lib/booking-server-price';
 import { bookingTouchesPlatformHoliday } from '@/lib/booking-holidays';
 import { bookingEventService } from '@/services/BookingEventService';
@@ -242,9 +241,8 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
   /*
     Talep testi noktasina rezervasyon YAZILMAZ.
 
-    Kapi BURADA cunku iki yol da (slot ve legacy) buradan geciyor ve ikisi de
-    dukkani ancak KENDI transaction'i icinde okuyor -- kapiyi asagiya koymak onu
-    iki kez yazmak demekti. Arayuz bu noktalarda zaten rezervasyon dugmesi
+    Kapi transaction'dan ONCE: talep testi noktasina kapasite kilidi bile
+    alinmaz. Arayuz bu noktalarda zaten rezervasyon dugmesi
     gostermiyor; burasi son savunma: mobil uc, dogrudan API cagrisi ya da eski
     bir istemci ayni yolu denerse de olmayan bir adrese onay uretilmez.
   */
@@ -264,13 +262,7 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
   }
 
   const newBags = totalBagCount(data.bagCountS, data.bagCountM, data.bagCountXl);
-  
-  // Slot-based booking path
-  if (!walkIn && data.slotIds && data.slotIds.length > 0) {
-    return createSlotBooking(data, newBags, rules);
-  }
 
-  // Legacy datetime-pair path (backward compat)
   /*
     CAKISMADA YENIDEN DENENIR. `Serializable` bu hatayi URETMEK uzere
     tasarlanmistir ve cagirandan yeniden denemesini bekler -- Postgres'in kendi
@@ -415,173 +407,15 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
 }
 
 /**
- * Slot-based booking: reserves specific time slots with per-slot capacity.
+ * Dukkan kapasitesi kapisi -- TEK kapasite muhasebesi `Booking` satirlari.
+ *
+ * 2026-12-06'ya kadar ikinci bir model vardi: `slotIds` gelirse
+ * `ReservationSlot` defterine yazan slot yolu. Hicbir istemci `slotIds`
+ * gondermiyordu (prod'da tablo bostu), ama el yapimi bir server action cagrisi
+ * o yola girebiliyordu ve fiyat ISTENEN pencereden, kayit slot sinirlarina
+ * yuvarlanmis pencereden yaziliyordu. Yol kaldirildi; tablo semada duruyor,
+ * ayri bir migrasyonla dusurulebilir.
  */
-export async function createSlotBooking(
-  data: CreateInitialBookingInput,
-  newBags: number,
-  rules: Awaited<ReturnType<typeof getPricingRules>>,
-): Promise<Booking> {
-  assertBookingInput(data);
-  const initialStatus = data.initialStatus ?? DEFAULT_INITIAL_STATUS;
-  const affiliate = await affiliateFields(data);
-  const source = sourceFields(data);
-  // Cakismada yeniden denenir; gerekce `@/lib/tx-retry`de.
-  const booking = await retryOnWriteConflict(() => prisma.$transaction(
-    async (tx) => {
-      const shop = await tx.shop.findUnique({ where: { id: data.shopId } });
-      if (!shop) throw new Error('Dükkan bulunamadı.');
-
-      const unitPrice =
-        typeof data.unitPrice === 'number' && Number.isFinite(data.unitPrice)
-          ? data.unitPrice
-          : moneyToNumber(shop.pricePerDay) || rules.defaultPricePerDay;
-      const insuranceFee =
-        typeof data.insuranceFee === 'number' && Number.isFinite(data.insuranceFee)
-          ? Math.max(0, data.insuranceFee)
-          : 0;
-
-      // Reserve slots via SlotService
-      const { checkInTime, checkOutTime } = await reserveSlots(
-        tx as Prisma.TransactionClient,
-        data.shopId,
-        data.checkInTime,
-        data.checkOutTime,
-        newBags,
-      );
-
-      /**
-       * DÜKKAN KAPASİTESİ EMNİYET KONTROLÜ — slot kontrolüne EK olarak.
-       *
-       * NEDEN GEREKLİ (P1-2): iki rezervasyon yolu iki AYRI kapasite doğruluğu
-       * kullanıyordu ve birbirlerini görmüyorlardı.
-       *   - Legacy yol örtüşen `Booking` satırlarını sayar; `ReservationSlot`
-       *     YAZMAZ.
-       *   - Slot yolu yalnızca `ReservationSlot` satırlarını sayar.
-       * Sonuç: legacy yolla yapılmış bir rezervasyon slot yolu için GÖRÜNMEZDİ,
-       * yani slot yolu fiziksel dükkan kapasitesini AŞAN rezervasyon alabiliyordu.
-       * Prod'da `ReservationSlot` tamamen boş (19 rezervasyona karşı 0 satır),
-       * yani şu an her rezervasyon slot yolu için görünmez durumda.
-       *
-       * `Shop.capacity` FİZİKSEL gerçektir: dükkana kaç valiz sığdığı. Slot
-       * kapasitesi onun içindeki daha ince bir dağıtımdır. İkisi birbirinin
-       * yerine geçmez — fiziksel sınır her iki yolda da tutmak zorunda.
-       *
-       * Rezerve edilmiş pencere kullanılıyor (`checkInTime`/`checkOutTime`),
-       * istenen değil: slot sınırlarına yuvarlanmış olabilir ve kaydedilen budur.
-       */
-      await assertCapacityTx(
-        tx,
-        shop,
-        data.shopId,
-        checkInTime,
-        checkOutTime,
-        newBags,
-        undefined,
-      );
-
-      // Create ReservationSlot entries
-      const slots = await tx.shopTimeSlot.findMany({
-        where: {
-          shopId: data.shopId,
-          startTime: { gte: data.checkInTime },
-          endTime: { lte: data.checkOutTime },
-          isActive: true,
-        },
-      });
-
-      const referralDiscountAmount =
-        typeof data.referralDiscountAmount === 'number' && Number.isFinite(data.referralDiscountAmount)
-          ? Math.max(0, data.referralDiscountAmount)
-          : 0;
-
-      const booking = await tx.booking.create({
-        data: {
-          guestId: data.guestId,
-          ...source,
-          // Misafirin dili: bildirimler bunu okur. Bkz. `Booking.locale`.
-          locale: data.locale ?? null,
-          shopId: data.shopId,
-          totalPrice: data.totalPrice,
-          insuranceFee,
-          referralDiscountAmount,
-          referredByCode: data.referredByCode ?? null,
-          /*
-            Kupon indirimi de referans indirimi gibi DEFTERE yaziliyor. Ikisi
-            ayni olay: fiyat dusuruldu ve sebebi kayitli olmali.
-          */
-          couponDiscountAmount:
-            typeof data.couponDiscountAmount === 'number' && Number.isFinite(data.couponDiscountAmount)
-              ? Math.max(0, data.couponDiscountAmount)
-              : 0,
-          couponCode: data.couponCode ?? null,
-          appDiscountAmount: nonNegativeAmount(data.appDiscountAmount),
-          ...affiliate,
-          bagCountS: data.bagCountS,
-          bagCountM: data.bagCountM,
-          bagCountXl: data.bagCountXl,
-          checkInTime,
-          checkOutTime,
-          unitPrice,
-          pricingSnapshot: toPricingSnapshot(snapshotRules(rules, data)),
-          qrCodeToken: `temp_${crypto.randomUUID()}`,
-          idempotencyKey: data.idempotencyKey ?? null,
-          status: initialStatus,
-          reservationSlots: {
-            create: slots.map((s) => ({
-              slotId: s.id,
-              bagCount: newBags,
-            })),
-          },
-        },
-      });
-
-      // Slot sinirlarina yuvarlanmis, KAYDEDILEN cikis saati (yukaridaki not).
-      const qrCodeToken = await createQrToken({
-        bookingId: booking.id,
-        guestId: data.guestId,
-        shopId: data.shopId,
-        checkOutTime: checkOutTime.toISOString(),
-      });
-
-      return tx.booking.update({
-        where: { id: booking.id },
-        data: { qrCodeToken },
-      });
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-  ), { label: "createSlotBooking" });
-
-  void bookingEventService.record({
-    bookingId: booking.id,
-    event: "CREATED",
-    actorId: data.guestId,
-    actorRole: "GUEST",
-    metadata: {
-      shopId: data.shopId,
-      totalPrice: data.totalPrice,
-      ...(nonNegativeAmount(data.appDiscountAmount) > 0 ? { appDiscountAmount: nonNegativeAmount(data.appDiscountAmount) } : {}),
-      slotBooking: true,
-      ...(source.source ? { source: source.source } : {}),
-    },
-  }).catch((err) => logger.error({ err, bookingId: booking.id }, "booking_event_created_failed"));
-
-  if (initialStatus === 'APPROVED') {
-    /*
-      Esnaf onayi beklenmeyen akis. Olay burada yazilir ki mobil ve web ayni izi
-      biraksin — 2026-08-25 oncesinde yalnizca web yaziyordu.
-    */
-    void bookingEventService.record({
-      bookingId: booking.id,
-      event: 'APPROVED',
-      actorId: data.guestId,
-      actorRole: 'GUEST',
-      metadata: { autoApproved: true },
-    }).catch((err) => logger.error({ err, bookingId: booking.id }, 'booking_event_approved_failed'));
-  }
-
-  return booking;
-}
 export async function assertCapacityTx(
   tx: TxClient,
   shop: { capacity: number },
