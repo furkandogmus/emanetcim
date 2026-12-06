@@ -22,11 +22,15 @@ function isWriteConflict(e: unknown): boolean {
 }
 
 /**
- * `Serializable` bir işlemi çakışma halinde YENİDEN DENER.
+ * Yazma çakışması (40001) ya da kilitlenme (40P01) alan bir işlemi YENİDEN DENER.
+ *
+ * Kapasite yazımları 2026-12-06'dan beri READ COMMITTED + dükkan kilidi
+ * (`withShopCapacityLock`); orada yalnızca 40P01 gelebilir. `Serializable`
+ * kalan işlemler (personel, admin rol onayı) 40001 de alır.
  *
  * NEDEN VAR (2026-09-02'de gerçek veritabanında ölçüldü): rezervasyon
- * oluşturma `Serializable` izolasyon + `FOR UPDATE` ile korunuyor ve kapasiteyi
- * doğru koruyor. Ama çakışan işlemler yeniden DENENMİYORDU. Aynı slota altı
+ * oluşturma o zaman `Serializable` + `FOR UPDATE` ileydi ve kapasiteyi doğru
+ * koruyordu. Ama çakışan işlemler yeniden DENENMİYORDU. Aynı slota altı
  * eşzamanlı istek gönderildiğinde:
  *
  *     kapasite 50, 6 istek x 10 valiz

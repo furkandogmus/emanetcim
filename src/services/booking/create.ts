@@ -10,7 +10,7 @@ import {
   BookingShopClosedError,
 } from '@/services/booking/errors';
 import { findClosedStayDay, isClosedAtStayTimes } from '@/services/ShopScheduleService';
-import { retryOnWriteConflict } from '@/lib/tx-retry';
+import { withShopCapacityLock } from '@/services/booking/capacity-lock';
 import { Booking, BookingStatus, Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 
@@ -272,15 +272,11 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
   const newBags = totalBagCount(data.bagCountS, data.bagCountM, data.bagCountXl);
 
   /*
-    KILIT + READ COMMITTED (2026-12-06; once `Serializable`di). Kapasiteye yer
-    ekleyen her yazim (olusturma, degistirme, valiz duzeltmesi) once dukkan
-    satirini `FOR UPDATE` ile kilitler; kilit ILK ifade, yani sonraki sayim
-    kilidi birakan islemin kaydini gorur. Kupon hakki ayni islemde alininca
-    `Serializable` ayni kupon satirini guncelleyen her es zamanli istegi 40001
-    ile dusuruyordu (eski anlik goruntu): gercek Postgres'te 10 istekte bes
-    deneme yetmedi. READ COMMITTED'da `UPDATE ... WHERE usedCount < maxUses`
-    kilidi bekleyip kosulu taze satirda yeniden degerlendirir. Kilitlenmeye
-    karsi yeniden deneme duruyor (`@/lib/tx-retry`).
+    Kapasite kilidi ve izolasyon `withShopCapacityLock`ta (gerekce orada).
+    Kupon hakki ayni islemde alinir; `Serializable` ayni kupon satirini
+    guncelleyen her es zamanli istegi 40001 ile dusuruyordu (10 istekte bes
+    deneme yetmedi). READ COMMITTED'da `UPDATE ... WHERE usedCount < maxUses`
+    satir kilidini bekleyip kosulu taze satirda yeniden degerlendirir.
   */
   const affiliate = walkIn
     ? { affiliateId: null, affiliateCommissionRate: null, affiliateGuestDiscountRate: null, affiliateDiscountAmount: 0 }
@@ -290,9 +286,9 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
   const actor = walkIn
     ? { actorId: walkIn.operator.id, actorRole: walkIn.operator.role }
     : { actorId: data.guestId, actorRole: 'GUEST' as const };
-  const booking = await retryOnWriteConflict(() => prisma.$transaction(
+  const booking = await withShopCapacityLock(
+    data.shopId,
     async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${data.shopId} FOR UPDATE`;
       const shop = await tx.shop.findUnique({ where: { id: data.shopId } });
       if (!shop) {
         throw new Error('Dükkan bulunamadı.');
@@ -381,8 +377,8 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
         data: { qrCodeToken },
       });
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
-  ), { label: "createInitialBooking" });
+    "createInitialBooking",
+  );
 
   /*
     Atesle-unut: olay kaydi rezervasyon akisini bloke etmemeli. `void` niyeti
