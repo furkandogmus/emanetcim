@@ -1,4 +1,4 @@
-import { jwtVerify, SignJWT } from "jose";
+import { errors as joseErrors, jwtVerify, SignJWT } from "jose";
 import { NextResponse } from "next/server";
 import prisma from "./db";
 import type { Role } from "@prisma/client";
@@ -11,11 +11,43 @@ import {
 import { writeAuditLog } from "./audit-log";
 import logger from "./logger";
 
+/**
+ * Imza anahtari: `MOBILE_JWT_SECRET` (bos degilse), yoksa `AUTH_SECRET`.
+ * Bos dize anahtar sayilmaz: compose `${MOBILE_JWT_SECRET:-}` onu bos gecirir.
+ */
+function mobileSecretRaw(): string | undefined {
+  return process.env.MOBILE_JWT_SECRET?.trim() || undefined;
+}
+
 const secret = () => {
-  const s = process.env.MOBILE_JWT_SECRET ?? process.env.AUTH_SECRET;
+  const s = mobileSecretRaw() ?? process.env.AUTH_SECRET;
   if (!s) throw new Error("MOBILE_JWT_SECRET or AUTH_SECRET must be set");
   return new TextEncoder().encode(s);
 };
+
+/**
+ * GECIS: `MOBILE_JWT_SECRET` ilk kez tanimlandiginda elde AUTH_SECRET ile imzali
+ * refresh token'lar var (30 gun). Imza yeni anahtarla tutmazsa eskisiyle bir kez
+ * daha denenir; yenileme ucu halefi yeni anahtarla imzalar. `aud` zorunlu oldugu
+ * icin AUTH_SECRET ile imzali QR/misafir token'lari bu yoldan da gecmez.
+ * MOBILE_JWT_SECRET tanimlandiktan 30 gun sonra bu geri dusus silinmeli.
+ */
+function legacySecret(): Uint8Array | null {
+  const mobile = mobileSecretRaw();
+  const auth = process.env.AUTH_SECRET;
+  if (!mobile || !auth || mobile === auth) return null;
+  return new TextEncoder().encode(auth);
+}
+
+async function verifyWithTransition(token: string) {
+  try {
+    return await jwtVerify(token, secret());
+  } catch (err) {
+    const legacy = legacySecret();
+    if (!legacy || !(err instanceof joseErrors.JWSSignatureVerificationFailed)) throw err;
+    return jwtVerify(token, legacy);
+  }
+}
 
 const ACCESS_TTL = "15m";
 const REFRESH_TTL = "30d";
@@ -126,8 +158,10 @@ export async function signRefreshToken(
  * donuyor -- gecersiz token'in tek bir cikis yolu olsun.
  */
 export async function verifyMobileToken(token: string) {
-  const { payload } = await jwtVerify(token, secret());
-  if (!audienceAllows(payload.aud, JWT_AUDIENCE.mobile)) {
+  const { payload } = await verifyWithTransition(token);
+  // `aud` ZORUNLU (2026-12-06): mobil token'lar 2026-08-31'den beri `aud` tasiyor ve
+  // en uzun omurlu olan refresh 30 gun; `aud`suz gecerli bir mobil token kalmadi.
+  if (!audienceAllows(payload.aud, JWT_AUDIENCE.mobile, { required: true })) {
     throw new Error("audience mismatch");
   }
   if (hasForeignClaims(payload as Record<string, unknown>, ["bookingId", "email", "guestId", "shopId"])) {
