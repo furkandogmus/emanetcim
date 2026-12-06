@@ -80,6 +80,11 @@ compose exec -T postgres sh -c \
   'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-acl /tmp/restore.dump; rc=$?; rm -f /tmp/restore.dump; exit $rc' \
   || echo "restore: pg_restore uyarı/hata verdi (extension gibi önemsiz olabilir), tablo sayılarını kontrol edin" >&2
 
+# Dump eski bir surumdense sema geride kalir; web artik acilista migrasyon
+# kosturmuyor (docker-entrypoint.sh), o yuzden burada acikca.
+echo "==> prisma migrate deploy"
+compose run --rm -T web migrate
+
 echo "==> web başlatılıyor"
 compose up -d web
 

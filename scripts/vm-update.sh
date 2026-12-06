@@ -60,8 +60,15 @@ else
   echo "==> git atlandı (SKIP_GIT=1)"
 fi
 
-echo "==> docker compose up -d --build"
-compose up -d --build
+echo "==> docker compose build"
+compose build web
+
+# Web acilista migrasyon kosturmuyor (docker-entrypoint.sh); once yeni imajla.
+echo "==> prisma migrate deploy"
+compose run --rm -T web migrate
+
+echo "==> docker compose up -d"
+compose up -d
 
 echo "==> durum"
 compose ps

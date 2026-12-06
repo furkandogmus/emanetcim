@@ -531,7 +531,8 @@ doğrulanmamış ya da anahtar yanlış; `AccessDenied` (ce/freetier) → 2. ad�
 | `backup.sh`, `backup-s3.sh`, `restore.sh` | Postgres yedeği, S3 kopyası, geri yükleme | `ops/README.md` |
 | `secrets-render.sh`, `secrets-remote.sh`, `secrets-put.sh`, `tls-put.sh` | SSM sırları ve TLS materyali | `ops/SECRETS.md` |
 | `update.sh` | CI yokken sunucuda elle güncelleme (GHCR `latest`) | `ops/README.md` |
-| `docker-entrypoint.sh` | Konteyner başlangıcı: `prisma migrate deploy`, sonra sunucu | `docs/GELISTIRME.md` |
+| `docker-entrypoint.sh` | Konteyner başlangıcı: trustHostHeader yamasını doğrular, sunucuyu açar; `migrate` argümanıyla yalnız `prisma migrate deploy` | `docs/GELISTIRME.md` |
+| `migrate.sh` | Deploy adımı: yeni imajla tek seferlik `docker compose run --rm -T web migrate`, `up -d`'den önce; `--apply` ister | `ops/README.md` |
 | `verify-migrations.sh` | `npm run db:verify` — geçici DB'de migrasyon ↔ şema sapması | — |
 | `audit-deps.mjs` | `npm run audit` — prod bağımlılığında yüksek/kritik açık kapısı | `docs/GELISTIRME.md` |
 | `check-internal-links.mjs` | `npm run link-check` — çalışan sunucuda yaygın misafir yollarına GET (Markdown'ı denetlemez) | — |

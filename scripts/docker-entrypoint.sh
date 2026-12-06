@@ -12,10 +12,17 @@ if [ -f /app/server.js ] && ! grep -q '"trustHostHeader":true' /app/server.js; t
   exit 1
 fi
 
-# Prisma migration'larını uygula. Sessizce yutulmuyor: migrate deploy basarisiz olursa
-# container baslamiyor (2026-08-21: prisma.config.ts imaja hic girmemisti).
-echo "==> Running prisma migrate deploy..."
-./node_modules/.bin/prisma migrate deploy
+# Migrasyon ACILISTA KOSMAZ (2026-12-06). Eskiden her konteyner baslangicinda
+# `prisma migrate deploy` set -e altinda kosuyordu: bozuk bir migrasyon prod'u
+# crash-loop'a sokuyordu ve eski konteyner coktan durdurulmus oluyordu. Artik deploy
+# yeni imajla, `up -d`den ONCE, tek seferlik kosturuyor (scripts/migrate.sh);
+# basarisizsa deploy durur ve eski konteyner trafigi tasimaya devam eder.
+#
+#   docker compose --env-file docker-compose.env run --rm -T web migrate
+if [ "${1:-}" = "migrate" ]; then
+  echo "==> prisma migrate deploy"
+  exec ./node_modules/.bin/prisma migrate deploy
+fi
 
 # Eğer dışarıdan bir komut verilmişse (ör: npm run dev), onu çalıştır.
 # Verilmemişse varsayılan olarak server.js ile başlat.

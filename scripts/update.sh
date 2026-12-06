@@ -73,17 +73,22 @@ if [ "$RUNNING_IMAGE_ID" != "$NEW_IMAGE_ID" ]; then
   echo "[$(date)] >>> Yeni image tespit edildi ($RUNNING_IMAGE_ID -> $NEW_IMAGE_ID)."
 fi
 
-# 3. Konteynerleri yeniden başlat (build YOK)
+# 3. Migrasyon, yeni imajla ve `up -d`den ONCE (scripts/migrate.sh). Basarisizsa
+# set -e burada keser; calisan web konteyneri eski imajla kalir.
+echo "[$(date)] Migrasyonlar uygulaniyor..."
+bash "$APP_DIR/scripts/migrate.sh" --app-dir "$APP_DIR" --apply
+
+# 4. Konteynerleri yeniden başlat (build YOK)
 echo "[$(date)] Konteynerler yeniden baslatiliyor..."
 docker compose $COMPOSE_ARGS up -d --no-build
 
-# 4. nginx'i yeniden baslat — web container yeniden olusturuldugunda (yeni image =
+# 5. nginx'i yeniden baslat — web container yeniden olusturuldugunda (yeni image =
 # yeni docker network IP) nginx eski IP'yi cache'leyip 502 verebilir (AWS test
 # ortaminda 2026-08-21'de canlida yakalandi). Guvenlik agi olarak her deploy'da restart.
 echo "[$(date)] nginx yeniden baslatiliyor (stale upstream IP onlemi)..."
 docker compose $COMPOSE_ARGS restart nginx
 
-# 5. Temizlik
+# 6. Temizlik
 echo "[$(date)] Kullanilmayan eski imajlar temizleniyor..."
 docker image prune -f
 

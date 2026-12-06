@@ -22,7 +22,36 @@ Sunucuya normalde elle girilmez. `main`'e merge → `.github/workflows/ci.yml` �
 ∥ GHCR imajı → `deploy` job'ı (GitHub OIDC + SSM Run Command). Deploy `docker-compose.yml`,
 `public/`, `scripts/`, `nginx/conf.d/` ve `ops/secrets.manifest`'i S3 üzerinden
 `/opt/emanetci`'ye taşır, `docker-compose.env`'i SSM'den yeniden üretir
-(`scripts/secrets-render.sh`) ve `docker compose up -d` çalıştırır. Ayrıntı: [`docs/GELISTIRME.md`](../docs/GELISTIRME.md).
+(`scripts/secrets-render.sh`), yeni imajı çeker, migrasyonu uygular (`scripts/migrate.sh`) ve
+ancak o geçerse `docker compose up -d` çalıştırır. Ayrıntı: [`docs/GELISTIRME.md`](../docs/GELISTIRME.md).
+
+### Migrasyon
+
+Web konteyneri açılışta migrasyon **koşmaz** (2026-12-06'dan beri). Deploy, `pull`'dan sonra ve
+`up -d`'den önce yeni imajla tek seferlik bir konteyner açar:
+
+```bash
+cd /opt/emanetci
+bash scripts/migrate.sh --apply          # = docker compose --env-file docker-compose.env run --rm -T web migrate
+```
+
+Log: `/opt/emanetci/logs/migrate.log`. `--apply` olmadan yalnızca planı yazar.
+
+**Migrasyon düşerse:** SSM betiği `set -e` ile orada durur, deploy kırmızı olur ve çalışan web
+konteyneri eski imajla trafiği taşımaya devam eder. Ama GHCR `latest` ve sunucudaki yerel
+`latest` artık yeni imajı gösteriyor: bir sonraki `up -d` (elle, `update.sh` ya da başka bir
+deploy) yeni kodu migrasyonsuz açar. Yapılacak: migrasyonu düzelten PR'ı merge etmek (ileri
+yönde düzeltme). Acil geri dönüş gerekiyorsa sunucuda eski imajı geri etiketle:
+
+```bash
+docker images ghcr.io/furkandogmus/emanetcim --digests            # önceki imajın ID'si
+docker tag <onceki-imaj-id> ghcr.io/furkandogmus/emanetcim:latest
+```
+
+Kısmen uygulanmış bir migrasyon `_prisma_migrations`'ta `failed` kalır; `prisma migrate
+resolve --rolled-back <ad>` ile işaretlenmeden sonraki `migrate deploy` çalışmaz (P3009).
+Konteyner içinden: `docker compose --env-file docker-compose.env run --rm -T web
+./node_modules/.bin/prisma migrate resolve --rolled-back <ad>`.
 
 CI kullanılamıyorsa sunucuda elle: `cd /opt/emanetci && ./scripts/update.sh` (GHCR'dan
 `latest` çeker, imaj derlemez).
@@ -120,8 +149,8 @@ age -d -i bagajpark-backup.key -o emanetci_<tarih>.dump emanetci_<tarih>.dump.ag
 scp emanetci_<tarih>.dump <sunucu>:/opt/emanetci/backups/
 ```
 
-Tam dump şemayı da taşıdığı için ayrıca `prisma migrate deploy` gerekmez; `web` başlarken
-zaten koşar. `pg_restore`'un `EXTENSION`/sahip uyarıları kritik hata değildir. Hesap
+Tam dump şemayı da taşıdığı için çoğu zaman migrasyon gerekmez; dump eski bir sürümdense
+`restore.sh` web'i açmadan önce `docker compose run --rm -T web migrate` koşturur. `pg_restore`'un `EXTENSION`/sahip uyarıları kritik hata değildir. Hesap
 taşımalarında aynı iki betik kullanıldı (`infra/aws/README.md`).
 
 ## Kapasite ve performans izleme
