@@ -126,8 +126,10 @@ services:
       # eksikti: kod okuyordu ama deger hep bostu -> mobil Apple girisi
       # `apple_not_configured`, Google girisi yalnizca web client id'yi kabul
       # ediyor, push bildirimleri SKIPPED. Bos kalirsa davranis ayni.
-      # MOBILE_JWT_SECRET BILEREK YOK: mobil token'lar su an AUTH_SECRET ile
-      # imzali; farkli bir deger gecirmek tum mobil oturumlari dusurur.
+      # Bossa mobil token'lar AUTH_SECRET ile imzalanir (bugunku durum). Dolu
+      # verilince yeni token'lar onunla imzalanir, AUTH_SECRET ile imzali eskiler
+      # gecis icin kabul edilir (src/lib/mobile-auth.ts); kimse cikis yapmaz.
+      MOBILE_JWT_SECRET: ${MOBILE_JWT_SECRET:-}
       GOOGLE_IOS_CLIENT_ID: ${GOOGLE_IOS_CLIENT_ID:-}
       GOOGLE_ANDROID_CLIENT_ID: ${GOOGLE_ANDROID_CLIENT_ID:-}
       # Mobil uygulamanin paket kimligi (mobile-expo/app.json); gizli degil.

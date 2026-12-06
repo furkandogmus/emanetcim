@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { SignJWT } from "jose";
+import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { jwtVerify, SignJWT } from "jose";
 import { JWT_AUDIENCE, JWT_ISSUER } from "@/lib/jwt-audience";
 import { authenticateGuestLookup, signGuestLookupToken } from "@/lib/guest-lookup-token";
 import { createQrToken, verifyQrToken } from "@/lib/qr-token";
-import { verifyMobileToken } from "@/lib/mobile-auth";
+import { signAccessToken, signRefreshToken, verifyMobileToken } from "@/lib/mobile-auth";
 
 /**
  * TOKEN AILELERI ARASINDAKI SINIR.
@@ -130,5 +130,55 @@ describe("token aileleri birbirinin kapisini acmaz", () => {
   it("mobil oturum token'i `sub` tasimak ZORUNDA", async () => {
     const noSub = await forge({ role: "ADMIN", type: "access", tv: 0 }, JWT_AUDIENCE.mobile);
     await expect(verifyMobileToken(noSub)).rejects.toThrow();
+  });
+
+  it("`aud` TASIMAYAN mobil oturum token'i reddedilir (2026-12-06'dan beri zorunlu)", async () => {
+    const legacy = await forge({ sub: "u1", role: "GUEST", type: "access", tv: 0 });
+    await expect(verifyMobileToken(legacy)).rejects.toThrow("audience mismatch");
+  });
+});
+
+describe("MOBILE_JWT_SECRET gecisi", () => {
+  const MOBILE = "test-mobile-secret-for-transition-0123456789";
+
+  afterEach(() => {
+    delete process.env.MOBILE_JWT_SECRET;
+  });
+
+  it("bos MOBILE_JWT_SECRET anahtar sayilmaz, AUTH_SECRET kullanilir", async () => {
+    process.env.MOBILE_JWT_SECRET = "  ";
+    const token = await signAccessToken("u1", "GUEST", 0);
+    await expect(verifyMobileToken(token)).resolves.toMatchObject({ sub: "u1" });
+    // AUTH_SECRET ile imzali oldugunu bagimsiz olarak dogrula.
+    await expect(jwtVerify(token, key())).resolves.toBeTruthy();
+  });
+
+  it("yeni token MOBILE_JWT_SECRET ile imzalanir ve dogrulanir", async () => {
+    process.env.MOBILE_JWT_SECRET = MOBILE;
+    const token = await signRefreshToken("u1", "GUEST", 0);
+    await expect(jwtVerify(token, new TextEncoder().encode(MOBILE))).resolves.toBeTruthy();
+    await expect(verifyMobileToken(token)).resolves.toMatchObject({ sub: "u1", type: "refresh" });
+  });
+
+  it("AUTH_SECRET ile imzali eski mobil token gecis doneminde kabul edilir", async () => {
+    const old = await signRefreshToken("u1", "GUEST", 0); // MOBILE_JWT_SECRET yokken
+    process.env.MOBILE_JWT_SECRET = MOBILE;
+    await expect(verifyMobileToken(old)).resolves.toMatchObject({ sub: "u1" });
+  });
+
+  it("geri dusus aileyi korur: AUTH_SECRET ile imzali QR token'i mobil olarak gecmez", async () => {
+    process.env.MOBILE_JWT_SECRET = MOBILE;
+    const qrLike = await forge({ sub: "u1", role: "ADMIN", type: "access", tv: 0 }, JWT_AUDIENCE.qr);
+    await expect(verifyMobileToken(qrLike)).rejects.toThrow();
+  });
+
+  it("baska bir anahtarla imzali token geri dususle de gecmez", async () => {
+    process.env.MOBILE_JWT_SECRET = MOBILE;
+    const foreign = await new SignJWT({ sub: "u1", role: "ADMIN", type: "access", tv: 0 })
+      .setProtectedHeader({ alg: "HS256" })
+      .setAudience(JWT_AUDIENCE.mobile)
+      .setExpirationTime("1h")
+      .sign(new TextEncoder().encode("attacker-secret-0123456789-0123456789"));
+    await expect(verifyMobileToken(foreign)).rejects.toThrow();
   });
 });

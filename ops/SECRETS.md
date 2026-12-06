@@ -47,6 +47,22 @@ bash scripts/secrets-remote.sh render
 istemci sırrı çalışma anında anahtardan üretilir (`docker-compose.yml`). Sunucuda dosyayı
 elle düzenlemeyin — bir sonraki deploy üzerine yazar.
 
+## Mobil oturum anahtarı (`MOBILE_JWT_SECRET`)
+
+Boşken mobil JWT'ler `AUTH_SECRET` ile imzalanır; QR, misafir sorgu ve web oturumu da aynı
+sırrı kullanır. Ayrı bir anahtara geçiş **kimseyi çıkış yaptırmaz** (2026-12-06'dan beri,
+`src/lib/mobile-auth.ts`): yeni token'lar yeni anahtarla imzalanır, `AUTH_SECRET` ile imzalı
+eskiler doğrulamada bir kez daha denenir ve ilk yenilemede yeni anahtara geçer.
+
+1. `openssl rand -hex 32` değerini yukarıdaki akışla `/bagajpark/env/app/MOBILE_JWT_SECRET`
+   olarak yaz (compose satırı zaten var). Deploy'u tetikle.
+2. Uygulamada giriş ve yenilemenin çalıştığını doğrula (`/api/mobile/auth/refresh` 200).
+3. **30 gün sonra** (refresh token ömrü) `legacySecret()` geri düşüşünü koddan silen bir PR aç;
+   o zamana kadar `AUTH_SECRET`'e sahip biri hâlâ mobil token üretebilir.
+
+Geri alma: SSM parametresini sil ve deploy et. O arada yeni anahtarla imzalanmış token'lar
+geçersiz olur (o kullanıcılar bir kez yeniden girer).
+
 ## Wallet kartları (Apple / Google)
 
 Anahtarlar `docker-compose.env.example`'da (`WALLET_APPLE_*`, `WALLET_GOOGLE_*`); bir tarafın

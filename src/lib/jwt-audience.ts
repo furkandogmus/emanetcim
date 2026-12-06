@@ -52,13 +52,15 @@ export const JWT_ISSUER = "bagajpark";
 
 /**
  * `aud` TASIYORSA beklenen degere esit olmali; tasimiyorsa (gecis donemi
- * token'i) gecer. Dizi de olabilir -- JWT `aud` alani coklu deger tanir.
+ * token'i) gecer -- `required` verilmedikce. Dizi de olabilir -- JWT `aud`
+ * alani coklu deger tanir.
  */
 export function audienceAllows(
   claim: unknown,
   expected: JwtAudience,
+  options: { required?: boolean } = {},
 ): boolean {
-  if (claim === undefined || claim === null) return true;
+  if (claim === undefined || claim === null) return !options.required;
   if (typeof claim === "string") return claim === expected;
   if (Array.isArray(claim)) return claim.includes(expected);
   return false;
