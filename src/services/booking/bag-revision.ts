@@ -37,6 +37,7 @@ import { readPricingSnapshot } from '@/lib/pricing-snapshot';
 import { computeAuthoritativeCheckoutTotals } from '@/lib/booking-server-price';
 import { bookingEventService } from '@/services/BookingEventService';
 import { assertCapacityTx } from '@/services/booking/create';
+import { withShopCapacityLock } from '@/services/booking/capacity-lock';
 import { BookingCapacityExceededError } from '@/services/booking/errors';
 import { notificationService } from '@/services/NotificationService';
 import { bookingNotificationEmail } from '@/services/booking/guest-contact';
@@ -417,8 +418,7 @@ export async function applyBagRevision(
       giremesin, surec arada olurse tutar ile yer kaplamasi ayrismasin.
     */
     const yeniToplam = totals.bagCountS + totals.bagCountM + totals.bagCountXl;
-    const slotSonucu = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${booking.shopId} FOR UPDATE`;
+    const slotSonucu = await withShopCapacityLock(booking.shopId, async (tx) => {
       try {
         await assertCapacityTx(
           tx,
@@ -448,7 +448,7 @@ export async function applyBagRevision(
         },
       });
       return { ok: true as const };
-    });
+    }, "reviseBags");
 
     if (!slotSonucu.ok) {
       logger.warn(

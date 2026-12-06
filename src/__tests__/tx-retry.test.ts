@@ -2,15 +2,16 @@ import { describe, it, expect } from "vitest";
 import { Prisma } from "@prisma/client";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { execSync } from "node:child_process";
 import { retryOnWriteConflict } from "@/lib/tx-retry";
 import { stripComments } from "./helpers/strip-comments";
 
 /**
  * YAZMA CAKISMASI YENIDEN DENENIR.
  *
- * Gercek veritabaninda olculdu (2026-09-02): rezervasyon olusturma
- * `Serializable` izolasyon + `FOR UPDATE` ile korunuyor ve kapasiteyi DOGRU
- * koruyor -- ama cakisan islemler yeniden DENENMIYORDU. Ayni slota alti es
+ * Gercek veritabaninda olculdu (2026-09-02): rezervasyon olusturma o zaman
+ * `Serializable` izolasyon + `FOR UPDATE` ileydi ve kapasiteyi DOGRU
+ * koruyordu -- ama cakisan islemler yeniden DENENMIYORDU. Ayni slota alti es
  * zamanli istek:
  *
  *     ONCE : basarili 1, red 5 ("write conflict or deadlock"), defter 10/50
@@ -92,23 +93,33 @@ describe("retryOnWriteConflict", () => {
   });
 });
 
-describe("Serializable islemler retry ile sarili", () => {
-  it.each([
-    // Olusturma READ COMMITTED + dukkan kilidi (gerekce create.ts); kilitlenme yine yeniden denenir.
-    ["src/services/booking/create.ts", 1, 0],
-    ["src/services/booking/lifecycle.ts", 1, 1],
-  ])("%s icindeki %i islem sarili", (rel, adet, serializableAdet) => {
-    const src = stripComments(readFileSync(join(process.cwd(), rel), "utf-8"));
-    const sarili = (src.match(/retryOnWriteConflict\(\(\) => prisma\.\$transaction\(/g) ?? []).length;
-    const serializable = (src.match(/TransactionIsolationLevel\.Serializable/g) ?? []).length;
-    expect(sarili, `${rel}: sarili islem sayisi`).toBe(adet);
-    expect(serializable, `${rel}: Serializable islem sayisi`).toBe(serializableAdet);
+describe("kapasite yazimlari tek kapidan: withShopCapacityLock", () => {
+  const read = (rel: string) => stripComments(readFileSync(join(process.cwd(), rel), "utf-8"));
+
+  it("kilit ILK ifade, islem READ COMMITTED ve retry ile sarili", () => {
+    const src = read("src/services/booking/capacity-lock.ts");
+    expect(src).toMatch(/async \(tx\) => \{\s*await tx\.\$executeRaw`SELECT 1 FROM "Shop" WHERE id = \$\{shopId\} FOR UPDATE`;\s*return fn\(tx\);/);
+    expect(src).toContain("TransactionIsolationLevel.ReadCommitted");
+    expect(src).not.toContain("Serializable");
+    expect(src).toMatch(/retryOnWriteConflict\(/);
   });
 
-  it("olusturmada dukkan kilidi transaction'in ILK ifadesi", () => {
-    // READ COMMITTED'da kapasite sayimi kilitten SONRA gelmeli; once okunursa eski satir sayilir.
-    const src = stripComments(readFileSync(join(process.cwd(), "src/services/booking/create.ts"), "utf-8"));
-    expect(src).toMatch(/async \(tx\) => \{\s*await tx\.\$executeRaw`SELECT 1 FROM "Shop" WHERE id = \$\{data\.shopId\} FOR UPDATE`/);
-    expect(src).toContain("TransactionIsolationLevel.ReadCommitted");
+  it.each([
+    ["src/services/booking/create.ts", 1],
+    ["src/services/booking/lifecycle.ts", 1],
+    ["src/services/booking/bag-revision.ts", 1],
+  ])("%s kapiyi %i kez kullaniyor", (rel, adet) => {
+    expect((read(rel).match(/withShopCapacityLock\(/g) ?? []).length).toBe(adet);
+  });
+
+  it("dukkan kilidi baska hicbir yerde elle alinmiyor", () => {
+    /*
+      Serializable bir islemde ayni kilit kapasiteyi KORUMAZ (anlik goruntu
+      kilit beklenirken alinir; gerekce capacity-lock.ts). Kilit tek yerde.
+    */
+    const out = execSync(`grep -rlE '"Shop" WHERE id = .*FOR UPDATE' src --include=*.ts || true`, { encoding: "utf-8" })
+      .split("\n")
+      .filter((f) => f && !f.includes("__tests__"));
+    expect(out).toEqual(["src/services/booking/capacity-lock.ts"]);
   });
 });

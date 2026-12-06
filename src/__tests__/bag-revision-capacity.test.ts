@@ -19,7 +19,8 @@ describe("valiz duzeltmesi kapasiteyi koruyor", () => {
 
   it("olusturma ile AYNI kapasite kapisini kullaniyor, dukkan satiri kilitli", () => {
     expect(revizyon).toContain("assertCapacityTx(");
-    expect(revizyon).toMatch(/FOR UPDATE/);
+    // Kilit + READ COMMITTED tek yerde (capacity-lock.ts); Serializable'da kilit kapasiteyi korumaz.
+    expect(revizyon).toContain("withShopCapacityLock(booking.shopId,");
     expect(revizyon).not.toContain("updateReservedBags");
   });
 
@@ -28,7 +29,7 @@ describe("valiz duzeltmesi kapasiteyi koruyor", () => {
       revizyon.indexOf("export async function applyBagRevision"),
     );
     const applyGovde = govde.slice(0, govde.indexOf("\nexport "));
-    expect(applyGovde).toMatch(/prisma\.\$transaction\(async \(tx\) => \{/);
+    expect(applyGovde).toMatch(/withShopCapacityLock\(booking\.shopId, async \(tx\) => \{/);
     expect(applyGovde).toMatch(/tx\.booking\.update/);
     expect(applyGovde).not.toMatch(/await prisma\.booking\.update\(/);
   });

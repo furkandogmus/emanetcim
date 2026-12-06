@@ -2,7 +2,7 @@
  * Iptal ve duzenleme: kesinti, kredi kuponu, kapasite yeniden kontrolu.
  */
 import { lockedBookingDiscount } from '@/lib/app-discount';
-import { retryOnWriteConflict } from '@/lib/tx-retry';
+import { withShopCapacityLock } from '@/services/booking/capacity-lock';
 import { Prisma } from '@prisma/client';
 import prisma from '@/lib/db';
 
@@ -466,14 +466,10 @@ export async function modifyBooking(
   }
 
   try {
-    /*
-      Cakismada yeniden denenir -- olusturma yoluyla ayni gerekce
-      (`@/lib/tx-retry`). Degistirme de ayni slot satirlarina yaziyor, yani
-      ayni yaris burada da olusur.
-    */
-    await retryOnWriteConflict(() => prisma.$transaction(
+    // Kilit + READ COMMITTED: `withShopCapacityLock` (Serializable burada kapasiteyi asirir).
+    await withShopCapacityLock(
+      booking.shopId,
       async (tx) => {
-        await tx.$executeRaw`SELECT 1 FROM "Shop" WHERE id = ${booking.shopId} FOR UPDATE`;
         const shop = await tx.shop.findUnique({
           where: { id: booking.shopId },
         });
@@ -538,8 +534,8 @@ export async function modifyBooking(
           },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-    ), { label: "modifyBooking" });
+      "modifyBooking",
+    );
 
     void bookingEventService.record({
       bookingId,

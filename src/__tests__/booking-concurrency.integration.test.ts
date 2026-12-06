@@ -9,6 +9,7 @@ vi.mock("@/services/NotificationService", () => ({
   notificationService: {
     notifyBookingSuccess: vi.fn(async () => undefined),
     notifyPartnerAndAdminsForNewPaidBooking: vi.fn(async () => undefined),
+    notifyPartnerBookingChange: vi.fn(async () => undefined),
   },
 }));
 vi.mock("@/services/AnalyticsService", () => ({ analyticsService: { track: vi.fn() } }));
@@ -30,6 +31,8 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
   let prisma: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let createGuestBooking: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let modifyBooking: any;
   const suf = `cc-${Date.now()}`;
   const userIds: string[] = [];
   const shopIds: string[] = [];
@@ -86,6 +89,7 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
   beforeAll(async () => {
     prisma = (await import("@/lib/db")).default;
     ({ createGuestBooking } = await import("@/services/booking/guest-checkout"));
+    ({ modifyBooking } = await import("@/services/booking/lifecycle"));
     ownerId = (await prisma.user.create({ data: { email: `o-${suf}@test.local`, role: "PARTNER" } })).id;
     userIds.push(ownerId);
   });
@@ -167,4 +171,68 @@ describe.skipIf(!run)("rezervasyon es zamanliligi (gercek DB)", () => {
     expect(await prisma.booking.count({ where: { shopId } })).toBe(1);
     expect((await prisma.coupon.findUnique({ where: { id: c.id } })).usedCount).toBe(1);
   }, 60_000);
+
+  it("kupon kotasi 3, 10 ayri dukkanda es zamanli: dukkan kilidi olmadan da tam 3 (kosullu UPDATE)", async () => {
+    // Her istek baska dukkanda: kupon satirini yalnizca `usedCount < maxUses` kosulu korur.
+    const c = await coupon(3);
+    const ids = await guests(10);
+    const shops = await Promise.all(ids.map(() => shop(5)));
+    const results = await Promise.all(ids.map((g: string, i: number) => book(g, shops[i], { couponCode: c.code })));
+    expect(results.every((r: { ok: boolean }) => r.ok)).toBe(true);
+    expect(await prisma.booking.count({ where: { shopId: { in: shops }, couponCode: c.code } })).toBe(3);
+    expect((await prisma.coupon.findUnique({ where: { id: c.id } })).usedCount).toBe(3);
+  }, 60_000);
+
+  it("degistirme, kilidi beklerken commit eden olusturmayi sayar: kapasite asilmaz", async () => {
+    /*
+      Siralama zorlanir: ayri bir baglanti dukkan kilidini tutar, once
+      olusturma sonra degistirme kilit sirasina girer, kilit birakilir.
+      Olusturma commit eder, degistirme kilidi sonra alir. `Serializable`
+      degistirmenin anlik goruntusu kilit beklenirken alinmis olurdu ve
+      kapasite 5'e 6 valiz yazilirdi (capacity-lock.ts).
+    */
+    const { Client } = await import("pg");
+    const shopId = await shop(5);
+    const [owner, other, late] = await guests(3);
+    const first = await book(owner, shopId);
+    expect(first.ok).toBe(true);
+    expect((await book(other, shopId, { bagCountM: 3 })).ok).toBe(true);
+
+    const holder = new Client({ connectionString: process.env.DATABASE_URL });
+    await holder.connect();
+    // Sorgu metni hazir ifadelerde eski kalabiliyor; kilit bekleyen her baglanti sayilir.
+    const waiters = async () =>
+      (
+        await holder.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`,
+        )
+      ).rows[0].n as number;
+    const waitFor = async (n: number) => {
+      for (let i = 0; i < 200 && (await waiters()) < n; i++) await new Promise((r) => setTimeout(r, 25));
+      expect(await waiters()).toBe(n);
+    };
+    try {
+      await holder.query("BEGIN");
+      await holder.query(`SELECT 1 FROM "Shop" WHERE id = $1 FOR UPDATE`, [shopId]);
+      const create = book(late, shopId);
+      await waitFor(1);
+      const modify = modifyBooking(first.booking.id, owner, {
+        checkInTime: checkIn,
+        checkOutTime: checkOut,
+        bagCountS: 0,
+        bagCountM: 2,
+        bagCountXl: 0,
+      });
+      await waitFor(2);
+      await holder.query("COMMIT");
+
+      expect((await create).ok).toBe(true);
+      expect(await modify).toMatchObject({ ok: false, code: "CAPACITY" });
+      expect(await bagsAt(shopId)).toBe(5);
+    } finally {
+      await holder.end();
+    }
+  }, 60_000);
 });
+
