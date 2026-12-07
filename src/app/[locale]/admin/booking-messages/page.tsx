@@ -20,9 +20,9 @@ export default async function AdminBookingMessagesPage({
 
   const filter = (await searchParams).filter === "hidden" ? "hidden" : "reported";
   const [rows, usage, flagOn] = await Promise.all([
-    bookingMessageService.listForAdmin(filter),
+    bookingMessageService.listForAdmin({ id: session.user.id }, filter),
     bookingMessageTranslationService.monthlyUsage(),
-    bookingMessageService.isEnabled().catch(() => false),
+    bookingMessageService.isEnabledAnywhere().catch(() => false),
   ]);
   return <AdminBookingMessagesClient filter={filter} rows={rows} usage={usage} flagOn={flagOn} />;
 }

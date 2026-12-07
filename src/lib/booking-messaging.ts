@@ -7,6 +7,15 @@ export const BOOKING_MESSAGING_FLAG = "booking_messaging";
 export const MESSAGE_MAX_LENGTH = 2000;
 /** Kullanici basina konusma basina gonderim siniri (Redis `rateLimit`). */
 export const MESSAGE_RATE_LIMIT = { max: 30, windowMs: 10 * 60_000 } as const;
+/** Kullanici basina TUM konusmalarda: ceviri maliyetinin ust siniri da bu. */
+export const MESSAGE_USER_RATE_LIMIT = { max: 60, windowMs: 60 * 60_000 } as const;
+/**
+ * Yoklama imleci geriye bu kadar kaydirilir. `createdAt` insert aninda atanir ama satir
+ * commit'te gorunur; arada yapilan yoklama o mesaji kacirirdi. Istemci kimlikle tekillestirir.
+ */
+export const MESSAGE_CURSOR_OVERLAP_MS = 30_000;
+/** Pencere kapandiktan bu kadar sonra konusma (metinler ve ceviriler) silinir. */
+export const MESSAGE_RETENTION_DAYS = 730;
 /** Kapanistan (teslim / iptal / suresi dolma) sonra bu kadar gun yazilabilir. */
 export const MESSAGE_WRITE_WINDOW_DAYS = 14;
 /** Okunmamis mesaj bu kadar bekleyince e-posta ozeti gider. */
@@ -26,6 +35,16 @@ export function messageLocale(value: string | null | undefined): AppLocale {
   return (APP_LOCALES as readonly string[]).includes(base ?? "") ? (base as AppLocale) : DEFAULT_APP_LOCALE;
 }
 
+/** Sifir genislikli karakterler: yalniz bunlardan olusan govde bos sayilir. */
+const INVISIBLE = /[\u00AD\u180E\u200B-\u200F\u2028-\u202F\u205F-\u206F\u3000\uFEFF]/g;
+
+/** Gonderilecek govde; gorunur icerigi yoksa bos metin. */
+export function normalizeMessageBody(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const body = raw.trim();
+  return body.replace(INVISIBLE, "").trim() ? body : "";
+}
+
 /** Iki dil etiketi ayni dil mi (`en-GB` ~ `en`). */
 export function sameLanguage(a: string | null | undefined, b: string | null | undefined): boolean {
   const x = a?.trim().toLowerCase().split(/[-_]/)[0];
@@ -37,19 +56,19 @@ export type MessageWindowBooking = {
   status: string;
   checkOutTime: Date;
   checkedOutAt: Date | null;
-  updatedAt: Date;
+  /** `BookingEvent` CANCELLED ani; `updatedAt` KULLANILMAZ (sonraki her guncelleme onu oteler). */
+  cancelledAt: Date | null;
 };
 
 /**
  * Konusmanin yazilabilir oldugu son an; `null` = rezervasyon suruyor, pencere acik.
- * Teslimde gercek teslim ani (yoksa rezerve bitis), suresi dolan kayitta rezerve bitis,
- * iptalde iptal ani. Iptal anini ayrica tutan alan yok: iptalden sonra `updatedAt`
- * degismedigi icin o kullanilir (yonetici notu vb. guncelleme pencereyi en fazla uzatir).
+ * Teslimde gercek teslim ani (yoksa rezerve bitis), iptalde iptal olayi (olay yoksa rezerve
+ * bitis), suresi dolan kayitta rezerve bitis.
  */
 export function messageWindowClosesAt(b: MessageWindowBooking, now: Date = new Date()): Date | null {
   const days = MESSAGE_WRITE_WINDOW_DAYS * 86_400_000;
   if (b.status === "CHECKED_OUT") return new Date((b.checkedOutAt ?? b.checkOutTime).getTime() + days);
-  if (b.status === "CANCELLED") return new Date(b.updatedAt.getTime() + days);
+  if (b.status === "CANCELLED") return new Date((b.cancelledAt ?? b.checkOutTime).getTime() + days);
   if (isBookingExpired(b, now)) return new Date(b.checkOutTime.getTime() + days);
   return null;
 }

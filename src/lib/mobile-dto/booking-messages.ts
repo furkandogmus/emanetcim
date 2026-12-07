@@ -37,6 +37,10 @@ export function toMobileBookingThread(t: ThreadView) {
     shopName: t.shopName,
     messages: t.messages.map(toMobileBookingMessage),
     serverTime: t.serverTime,
+    /** Sonraki yoklamanin `after`i (serverTime - 30 sn, ortusen pencere); mesajlari `id` ile tekillestirin. */
+    nextAfter: t.nextAfter,
+    /** `before=<en eski createdAt>` ile daha eski sayfa var. */
+    hasMore: t.hasMore,
     pollIntervalMs: t.pollIntervalMs,
     maxLength: t.maxLength,
   };

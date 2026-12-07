@@ -17,7 +17,8 @@ function viewerLang(req: NextRequest, explicit?: string | null): string {
 }
 
 /**
- * Konusmayi okur (`?after=<ISO>` ile yalniz yeniler; istemci `serverTime`i geri gonderir).
+ * Konusmayi okur. `?after=<ISO>`: yalniz yeniler (istemci onceki yanitin `nextAfter`ini
+ * gonderir; pencere ortusur, `id` ile tekillestirilir). `?before=<ISO>`: daha eski sayfa.
  * Misafir/esnaf okumasi okundu isaretler; yonetici okumasi denetime yazilir.
  */
 export async function GET(req: NextRequest, { params }: Ctx) {
@@ -29,10 +30,14 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const afterRaw = sp.get("after");
   const after = afterRaw ? new Date(afterRaw) : null;
   if (after && Number.isNaN(after.getTime())) return NextResponse.json({ error: "invalid_after" }, { status: 400 });
+  const beforeRaw = sp.get("before");
+  const before = beforeRaw ? new Date(beforeRaw) : null;
+  if (before && Number.isNaN(before.getTime())) return NextResponse.json({ error: "invalid_before" }, { status: 400 });
 
   const r = await bookingMessageService.getThread({ ...auth.user, ip: clientIpFromRequest(req) }, bookingId, {
     lang: viewerLang(req, sp.get("lang")),
     after,
+    before,
   });
   if (!r.ok) return NextResponse.json({ error: r.reason }, { status: BOOKING_MESSAGE_ERROR_STATUS[r.reason] });
   return NextResponse.json(toMobileBookingThread(r), { headers: { "Cache-Control": "private, no-store" } });

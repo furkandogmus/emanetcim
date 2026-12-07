@@ -129,7 +129,7 @@ export default async function BookingDetailPage({
   const late = expired ? null : guestLateNotice(booking, now);
   const tParity = await getTranslations("GuestBookingParity");
   // Mesajlasma yalniz rezervasyon sahibine ve bayrak aciksa; yonetici konusmayi yonetici sayfasinda okur.
-  const messagingOn = isOwner && (await bookingMessageService.isEnabled(session.user.id).catch(() => false));
+  const messagingOn = isOwner && (await bookingMessageService.isEnabledForBooking(booking).catch(() => false));
   const shopZone = bookingTimeZone(booking.shop);
   const lateTime = late
     ? formatTimeInZone(late.holdUntil ?? late.closeAt, { locale: dateLocale, timeZone: shopZone })

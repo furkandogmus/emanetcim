@@ -6,12 +6,13 @@ import { bookingMessageService } from "@/services/BookingMessageService";
 
 /**
  * Okunmamis rozetleri: `?side=guest` (kendi rezervasyonlarim, varsayilan) ya da
- * `?side=partner` (erisebildigim dukkanlar). Bayrak kapaliysa 404 `feature_disabled`.
+ * `?side=partner` (erisebildigim dukkanlar). Bayrak hic kimseye acik degilse 404
+ * `feature_disabled`; aciksa yalniz misafiri icin acik rezervasyonlar sayilir.
  */
 export async function GET(req: NextRequest) {
   const auth = await requireMobileUser(req);
   if ("error" in auth) return auth.error;
-  if (!(await bookingMessageService.isEnabled(auth.user.id))) {
+  if (!(await bookingMessageService.isEnabledAnywhere())) {
     return NextResponse.json({ error: "feature_disabled" }, { status: 404 });
   }
   const side = req.nextUrl.searchParams.get("side") === "partner" ? "partner" : "guest";
