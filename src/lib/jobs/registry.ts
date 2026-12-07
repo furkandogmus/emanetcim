@@ -190,7 +190,19 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     // 5 dk; :00 ve :30'a dusmeyen liste (late-dropoff-scan'den bir dakika once).
     cron: "1,6,11,16,21,26,31,36,41,46,51,56 * * * *",
     maxStaleHours: 1,
-    enforced: true,
+    // Sunucuda crontab kurulana kadar kapali (aksi halde /api/health/jobs 503).
+    enforced: false,
+  },
+  {
+    name: "booking-message-retention",
+    what: "Yazma penceresi kapanalı 2 yıl olan rezervasyon konuşmalarını (mesaj, çeviri, okuma durumu, şikâyet) siler.",
+    ifItStops:
+      "Mesajlar gizlilik metninde vaat edilen 2 yıldan uzun saklanır (KVKK). Acil değil; iş geri gelince birikmiş olanları siler.",
+    method: "POST",
+    cron: "53 3 * * *",
+    maxStaleHours: 72,
+    // Sunucuda crontab kurulana kadar kapali.
+    enforced: false,
   },
   {
     name: "finance-export",
