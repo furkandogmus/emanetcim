@@ -560,6 +560,14 @@ class AccountPrivacyService {
       ve misafir olarak taraf oldugu engeller kisiye ozeldir: silinir.
     */
     await tx.bookingThreadParticipant.deleteMany({ where: { userId } });
+    // Acik sikayetin satiri gidince kuyruk sayaci da duser (kisi mesaj basina en fazla bir sikayet).
+    const openMessageReports = await tx.bookingMessageReport.findMany({ where: { userId, resolvedAt: null }, select: { messageId: true } });
+    if (openMessageReports.length > 0) {
+      await tx.bookingMessage.updateMany({
+        where: { id: { in: openMessageReports.map((r) => r.messageId) }, openReportCount: { gt: 0 } },
+        data: { openReportCount: { decrement: 1 } },
+      });
+    }
     await tx.bookingMessageReport.deleteMany({ where: { userId } });
     await tx.bookingMessageBlock.deleteMany({ where: { guestId: userId } });
     // Valiz fotograflari: acik itiraz kaniti kalir (itiraz kapaninca saklama kurali siler).
