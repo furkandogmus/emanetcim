@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { getLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 
+import ar from "@/locales/ar.json";
 import de from "@/locales/de.json";
 import en from "@/locales/en.json";
 import fa from "@/locales/fa.json";
@@ -22,6 +23,7 @@ void i18n.use(initReactI18next).init({
     en: { translation: en },
     de: { translation: de },
     fa: { translation: fa },
+    ar: { translation: ar },
     fr: { translation: fr },
     ja: { translation: ja },
     ru: { translation: ru },
@@ -50,7 +52,7 @@ export async function setAppLanguage(lang: AppLanguage) {
   // eslint-disable-next-line import/no-named-as-default-member
   await i18n.changeLanguage(lang);
   await SecureStore.setItemAsync(LANG_KEY, lang).catch(() => undefined);
-  // Farsca'ya girip cikmak yerlesimi aynalar; yeniden yukleme gerekir.
+  // Farsca/Arapca'ya girip cikmak yerlesimi aynalar; yeniden yukleme gerekir.
   await syncLayoutDirection(lang, true).catch(() => undefined);
 }
 
