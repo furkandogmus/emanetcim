@@ -14,6 +14,7 @@ export const BOOKING_MESSAGE_PUSH_TITLE: Record<AppLocale, { guest: (v: BookingM
   ja: { guest: (v) => `${v.shop} からの新しいメッセージ`, partner: (v) => (v.guest ? `${v.guest} からの新しいメッセージ` : "ゲストからの新しいメッセージ") },
   fa: { guest: (v) => `پیام جدید از ${v.shop}`, partner: (v) => (v.guest ? `پیام جدید از ${v.guest}` : "پیام جدید از مهمان") },
   ru: { guest: (v) => `Новое сообщение от ${v.shop}`, partner: (v) => (v.guest ? `Новое сообщение от ${v.guest}` : "Новое сообщение от гостя") },
+  ar: { guest: (v) => `رسالة جديدة من ${v.shop}`, partner: (v) => (v.guest ? `رسالة جديدة من ${v.guest}` : "رسالة جديدة من الضيف") },
 };
 
 /** Push'a dokununca acilan web sayfasi (dil oneksiz; `src/proxy.ts` dile yonlendirir). */

@@ -241,6 +241,7 @@ describe("NotificationService", () => {
       ["fr", "Bon voyage"],
       ["ja", "良い旅を"],
       ["fa", "سفر خوبی"],
+      ["ar", "رحلة سعيدة"],
     ])("should not fall back to Turkish for %s", async (locale, expectedPhrase) => {
       (global.fetch as any).mockResolvedValue({ ok: true });
 
@@ -265,6 +266,7 @@ describe("NotificationService", () => {
       ["fr", "Réservation confirmée"],
       ["ja", "ご予約が完了しました"],
       ["fa", "رزرو شما ثبت شد"],
+      ["ar", "تم تأكيد الحجز"],
     ])("should not fall back to Turkish for %s", async (locale, expectedPhrase) => {
       (global.fetch as any).mockResolvedValue({ ok: true });
 
@@ -283,6 +285,7 @@ describe("NotificationService", () => {
       ["fr", "a été acceptée"],
       ["ja", "承認されました"],
       ["fa", "تأیید شد"],
+      ["ar", "تمت الموافقة"],
     ])("should not fall back to Turkish for %s", async (locale, expectedPhrase) => {
       (global.fetch as any).mockResolvedValue({ ok: true });
 
@@ -301,6 +304,7 @@ describe("NotificationService", () => {
       ["fr", "refusée"],
       ["ja", "却下されました"],
       ["fa", "رد شد"],
+      ["ar", "تم رفض"],
     ])("should not fall back to Turkish for %s", async (locale, expectedPhrase) => {
       (global.fetch as any).mockResolvedValue({ ok: true });
 

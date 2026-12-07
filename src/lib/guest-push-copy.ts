@@ -145,6 +145,23 @@ export const GUEST_PUSH_COPY: Record<AppLocale, Copy> = {
     disputeResolved: (v) => ({ title: "Ваша претензия урегулирована", body: `Ваша претензия по ${v.shop} урегулирована. Подробности в бронировании.` }),
     disputeClosed: (v) => ({ title: "Ваша претензия закрыта", body: `Ваша претензия по ${v.shop} закрыта. Подробности в бронировании.` }),
   },
+  ar: {
+    approved: (v) => ({ title: "تم تأكيد حجزك", body: `${v.shop} بانتظارك. رمز QR موجود في التطبيق.` }),
+    cancelled: (v) => ({ title: "تم إلغاء حجزك", body: v.shop }),
+    checkIn: (v) => ({ title: "تم استلام أمتعتك", body: `استلم ${v.shop} أمتعتك. أظهر رمز QR عند الاستلام.` }),
+    checkOut: (v) => ({ title: "استلمت أمتعتك", body: `انتهى حجزك في ${v.shop}. يمكنك الآن إضافة تقييم.` }),
+    reminderCheckIn: (v) => ({ title: "اقترب موعد تسليم الأمتعة", body: `${v.shop} · ${v.time ?? ""}` }),
+    reminderCheckOut: (v) => ({ title: "اقترب موعد الاستلام", body: `${v.shop} · ${v.time ?? ""}` }),
+    overdue: (v) => ({ title: "أمتعتك ما زالت في المتجر", body: `انتهى وقت الاستلام. أمتعتك بانتظارك في ${v.shop}.` }),
+    bagRevision: (v) => ({ title: "نحتاج إلى موافقتك", body: `عدّل ${v.shop} عدد الحقائب. المبلغ الجديد ${v.total ?? ""}.` }),
+    noShow: (v) => ({ title: "لم نرك", body: `أغلق ${v.shop} حجزك. يمكنك الحجز مجددًا في أي وقت.` }),
+    lateDropoff: (v) => ({ title: "فات موعد تسليم الأمتعة", body: `سيُغلق حجزك في ${v.shop} تلقائيًا الساعة ${v.time ?? ""}. إن كنت في الطريق فاتصل بالمتجر${v.phone ? ` (${v.phone})` : ""}، وإلا فأنشئ حجزًا جديدًا.` }),
+    lateHold: (v) => ({ title: "المتجر بانتظارك", body: `يحتفظ ${v.shop} بحجزك حتى الساعة ${v.time ?? ""}.` }),
+    lateClosed: (v) => ({ title: "تم إغلاق حجزك", body: `أُغلق حجزك في ${v.shop} لأن موعد التسليم قد فات. يمكنك الحجز مجددًا.` }),
+    disputeInReview: (v) => ({ title: "نزاعك قيد المراجعة", body: `يراجع فريقنا نزاعك بخصوص ${v.shop}.` }),
+    disputeResolved: (v) => ({ title: "تم حل نزاعك", body: `تم حل نزاعك بخصوص ${v.shop}. التفاصيل في حجزك.` }),
+    disputeClosed: (v) => ({ title: "تم إغلاق نزاعك", body: `تم إغلاق نزاعك بخصوص ${v.shop}. التفاصيل في حجزك.` }),
+  },
 };
 
 /** Uyusmazlik olaylari; web push'a dokununca uyusmazlik sayfasi acilir. */

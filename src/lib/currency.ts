@@ -26,6 +26,7 @@ const FOREIGN_CURRENCY_BY_LOCALE: Record<string, ForeignCurrency> = {
   en: "USD",
   ja: "USD",
   fa: "USD",
+  ar: "USD",
 };
 
 export function foreignDisplayCurrency(locale: string): ForeignCurrency | null {

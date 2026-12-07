@@ -103,6 +103,7 @@ async function bookingEmailWalletButtons(bookingId: string, bookingUrl: string, 
     ja: { apple: "Apple Walletに追加", google: "Google ウォレットに追加" },
     fa: { apple: "افزودن به Apple Wallet", google: "افزودن به Google Wallet" },
     ru: { apple: "Добавить в Apple Wallet", google: "Добавить в Google Кошелёк" },
+    ar: { apple: "أضف إلى Apple Wallet", google: "أضف إلى Google Wallet" },
   }, locale);
   return kinds.map((k) => ({ href: bookingUrl, label: k === "apple" ? copy.apple : copy.google }));
 }
@@ -826,6 +827,19 @@ export class NotificationService implements INotificationService {
         playAlt: `Доступно в Google Play`,
         footer: `BagajPark — надёжное хранение багажа`,
       },
+      ar: {
+        subject: `BagajPark: تم تأكيد الحجز! 🎒`,
+        body: `مرحبًا،\n\nتم إنشاء حجزك!\n\nرمز الحجز: ${shortId}\nالإجمالي: ${price}\n\nيمكنك الدفع في المتجر عند وصولك.\n\nاعرض تذكرتك: ${bookingUrl}`,
+        heading: `تم تأكيد الحجز! 🎒`,
+        p1: `تم إنشاء حجزك. يمكنك الدفع في المتجر عند وصولك.`,
+        row1: `رمز الحجز`,
+        row2: `الإجمالي`,
+        cta: `عرض تذكرتي`,
+        appRow: `حمّل التطبيق`,
+        appStoreAlt: `حمّله من App Store`,
+        playAlt: `احصل عليه من Google Play`,
+        footer: `BagajPark — حفظ آمن للأمتعة`,
+      },
     }, locale);
 
     const html = renderEmailHtml({
@@ -912,6 +926,13 @@ export class NotificationService implements INotificationService {
         p1: `Бронь оформлена в магазине. Оплата производится у стойки магазина, как договорились. Бронь можно посмотреть по ссылке ниже; при выдаче проверяется ваше имя.`,
         row1: `Код брони`, row2: `Итого`, cta: `Управлять бронью`,
         footer: `BagajPark — надёжное хранение багажа`,
+      },
+      ar: {
+        subject: `BagajPark: تم إيداع أمتعتك 🎒`,
+        heading: `تم إيداع أمتعتك`,
+        p1: `تم إنشاء حجزك في المتجر. يتم الدفع عند مكتب المتجر حسب الاتفاق. يمكنك عرض حجزك عبر الرابط أدناه، ويتم التحقق من اسمك عند الاستلام.`,
+        row1: `رمز الحجز`, row2: `الإجمالي`, cta: `إدارة الحجز`,
+        footer: `BagajPark — حفظ آمن للأمتعة`,
       },
     }, locale);
     const body = `${content.heading}\n\n${content.p1}\n\n${content.row1}: ${shortId}\n${content.row2}: ${price}\n\n${url}`;
@@ -1040,6 +1061,17 @@ export class NotificationService implements INotificationService {
         contactLabel: "Написать нам",
         footer: "Если это были не вы, просто проигнорируйте это письмо: в вашем аккаунте ничего не изменилось.",
       },
+      ar: {
+        subject: "لديك حساب في BagajPark بالفعل",
+        heading: "يوجد حساب بهذه البيانات بالفعل",
+        guest: "حاول شخص ما (ربما أنت) إنشاء حساب مرة أخرى بعنوان البريد الإلكتروني هذا. لم يتم إنشاء حساب جديد، وحسابك الحالي لم يتغير.",
+        partner: "حاول شخص ما (ربما أنت) التقدم بطلب ليصبح شريكًا ببيانات تخص حسابك. لم يتم إنشاء حساب أو طلب جديد. لتصبح شريكًا، سجّل الدخول بحسابك الحالي وتواصل معنا لنربط طلبك به.",
+        p2: "إذا نسيت كلمة المرور، يمكنك إعادة تعيينها.",
+        cta: "تسجيل الدخول",
+        resetLabel: "نسيت كلمة المرور",
+        contactLabel: "تواصل معنا",
+        footer: "إذا لم تكن أنت، يمكنك تجاهل هذه الرسالة، فلم يتغير شيء في حسابك.",
+      },
     }, locale);
 
     const p1 = kind === "partner" ? content.partner : content.guest;
@@ -1144,6 +1176,15 @@ export class NotificationService implements INotificationService {
         p2: `Этот пункт пока не принимает бронирования. Вы первыми узнаете о его открытии, больше ничего делать не нужно.`,
         cta: `Посмотреть пункт`,
         footer: `BagajPark — надёжное хранение багажа`,
+      },
+      ar: {
+        subject: `سنخبرك عند افتتاح ${shopName} 🎒`,
+        body: `مرحبًا،\n\nتلقينا طلبك لإشعارك عند افتتاح ${shopName}. ستصلك رسالة منا في يوم بدء تشغيله.\n\nنقطة الحفظ: ${shopUrl}`,
+        heading: `تم استلام الطلب 🎒`,
+        p1: `حفظنا طلبك لإشعارك بشأن ${shopNameHtml}.`,
+        p2: `لا تستقبل هذه النقطة حجوزات بعد. ستكون أول من يعلم في يوم افتتاحها، ولا حاجة لفعل أي شيء آخر.`,
+        cta: `عرض نقطة الحفظ`,
+        footer: `BagajPark — حفظ آمن للأمتعة`,
       },
     }, locale);
 
@@ -1253,6 +1294,15 @@ export class NotificationService implements INotificationService {
         cta: `Забронировать`,
         footer: `BagajPark — надёжное хранение багажа`,
       },
+      ar: {
+        subject: `${shopName} مفتوح الآن، يمكنك إيداع أمتعتك 🎒`,
+        body: `مرحبًا،\n\n${shopName} يعمل الآن. طلبت أن نخبرك في يوم افتتاحه، وها نحن نفعل.\n\nاحجز: ${shopUrl}`,
+        heading: `${shopNameHtml} مفتوح الآن 🎒`,
+        p1: `بدأ حفظ الأمتعة في هذه النقطة. طلبت منا قبل فترة أن نخبرك عند افتتاحها، وها نحن نفعل.`,
+        p2: `يمكنك الآن حجز موعد لتسليم أمتعتك.`,
+        cta: `احجز الآن`,
+        footer: `BagajPark — حفظ آمن للأمتعة`,
+      },
     }, locale);
 
     const html = renderEmailHtml({
@@ -1338,6 +1388,14 @@ export class NotificationService implements INotificationService {
         p1: `<strong>${shopNameHtml}</strong> одобрил ваш запрос на бронирование.`,
         cta: `Открыть бронирование`,
         footer: `Код бронирования: ${shortId}`,
+      },
+      ar: {
+        subject: `BagajPark: تمت الموافقة على الطلب 🎒`,
+        body: `مرحبًا،\n\nوافق ${shopName} على طلب الحجز الخاص بك!\n\nتفاصيل الحجز: ${bookingUrl}\n\nرمز الحجز: ${shortId}`,
+        heading: `تمت الموافقة على الطلب! 🎒`,
+        p1: `وافق <strong>${shopNameHtml}</strong> على طلب الحجز الخاص بك.`,
+        cta: `عرض الحجز`,
+        footer: `رمز الحجز: ${shortId}`,
       },
     }, locale);
 
@@ -1431,6 +1489,15 @@ export class NotificationService implements INotificationService {
         p2: `Другие пункты хранения можно найти {link}.`,
         p2Link: `здесь`,
         footer: `Код бронирования: ${shortId}`,
+      },
+      ar: {
+        subject: `BagajPark: تم رفض طلب الحجز`,
+        body: `مرحبًا،\n\nللأسف، تم رفض طلب الحجز الذي أرسلته إلى ${shopName} (رمز الحجز: ${shortId}).\n\nيمكنك تصفح مواقع أخرى على bagajpark.com.`,
+        heading: `تم رفض طلب الحجز`,
+        p1: `للأسف، تم رفض طلبك المرسل إلى <strong>${shopNameHtml}</strong>.`,
+        p2: `تصفح مواقع أخرى {link}.`,
+        p2Link: `من هنا`,
+        footer: `رمز الحجز: ${shortId}`,
       },
     }, locale);
 
@@ -1587,6 +1654,20 @@ export class NotificationService implements INotificationService {
         cta: "Найти другой пункт",
         footer: `Код бронирования: ${shortId}`,
       },
+      ar: {
+        subject: "BagajPark: تم إلغاء حجزك",
+        heading: "تم إلغاء حجزك",
+        noShowSubject: "BagajPark: افتقدناك",
+        noShowHeading: "افتقدناك",
+        guest: `ألغيت حجزك في ${shopHtml}. إذا كنت قد دفعت، فقد تم تسجيل استرداد المبلغ.`,
+        partner: `ألغى ${shopHtml} حجزك.`,
+        admin: `ألغى فريق دعم BagajPark حجزك في ${shopHtml}. إذا كنت قد دفعت، فقد تم تسجيل استرداد المبلغ.`,
+        noShow: `تم إغلاق حجزك في ${shopHtml} لأنك لم تصل في الوقت المحجوز. إذا تغيرت خططك فلا مشكلة، يسعدنا أن تحجز مجددًا في أي وقت.`,
+        reasonLabel: "السبب",
+        reasons: { guest_request: "بناءً على طلبك", shop_closed: "المتجر مغلق في ذلك الوقت", capacity: "لم يعد لدى المتجر مكان متاح", other: "أخرى" },
+        cta: "ابحث عن موقع آخر",
+        footer: `رمز الحجز: ${shortId}`,
+      },
     }, locale);
 
     // HTML ve duz metin ayri kurulur: duz metni HTML'den etiket silerek uretmek
@@ -1696,6 +1777,14 @@ export class NotificationService implements INotificationService {
         checkoutP: `Бронирование ${shortId} закрыто администратором BagajPark как выданное. Плата за опоздание не начислялась.`,
         noteLabel: "Примечание",
         footer: `Код бронирования: ${shortId}`,
+      },
+      ar: {
+        cancelledTitle: "ألغى أحد المشرفين الحجز",
+        checkoutTitle: "سجّل أحد المشرفين استلام الحجز",
+        cancelledP: `ألغى أحد مشرفي BagajPark الحجز ${shortId}، وأصبحت السعة المحجوزة متاحة لديك من جديد.`,
+        checkoutP: `أغلق أحد مشرفي BagajPark الحجز ${shortId} على أنه تم استلامه. لم تُفرض أي رسوم تأخير.`,
+        noteLabel: "ملاحظة",
+        footer: `رمز الحجز: ${shortId}`,
       },
     }, "tr");
 
@@ -2145,6 +2234,19 @@ export class NotificationService implements INotificationService {
         cta: "Открыть претензию",
         footer: `Код бронирования: ${shortId}`,
       },
+      ar: {
+        subject: { IN_REVIEW: "BagajPark: نزاعك قيد المراجعة", RESOLVED: "BagajPark: تمت تسوية نزاعك", CLOSED: "BagajPark: تم إغلاق نزاعك" },
+        heading: { IN_REVIEW: "نزاعك قيد المراجعة", RESOLVED: "تمت تسوية نزاعك", CLOSED: "تم إغلاق نزاعك" },
+        body: {
+          IN_REVIEW: `يراجع فريقنا النزاع الذي فتحته بشأن حجزك في ${shopHtml}. سنبلغك عند تسويته.`,
+          RESOLVED: `تم وضع علامة «تمت التسوية» على النزاع الذي فتحته بشأن حجزك في ${shopHtml}.`,
+          CLOSED: `تم إغلاق النزاع الذي فتحته بشأن حجزك في ${shopHtml}.`,
+        },
+        statusLabel: "الحالة",
+        status: { IN_REVIEW: "قيد المراجعة", RESOLVED: "تمت التسوية", CLOSED: "مغلق" },
+        cta: "عرض النزاع",
+        footer: `رمز الحجز: ${shortId}`,
+      },
     }, locale);
 
     const bodyHtml = c.body[status];
@@ -2338,6 +2440,7 @@ export class NotificationService implements INotificationService {
         ja: { subject: "お荷物は安全です！🔒", body: "お荷物をお預かりしました。" },
         fa: { subject: "چمدان شما امن است! 🔒", body: "چمدان شما تحویل گرفته شد." },
         ru: { subject: "Ваш багаж в безопасности! 🔒", body: "Ваш багаж принят на хранение." },
+        ar: { subject: "أمتعتك في أمان! 🔒", body: "تم استلام أمتعتك." },
       }[locale] ?? { subject: "Valiziniz Güvende! 🔒", body: "Valiziniz teslim alındı." };
 
     const sealCopy =
@@ -2383,6 +2486,12 @@ export class NotificationService implements INotificationService {
           sealWord: "пломба",
           intro: "Присвоенные серийные номера пломб:",
           outro: "Записано при сдаче багажа. Сверьте их со своим багажом при получении.",
+        },
+        ar: {
+          bagLabel: (i: number, size: string) => `حقيبة ${i} (${size})`,
+          sealWord: "ختم",
+          intro: "الأرقام التسلسلية للأختام المخصصة:",
+          outro: "سُجّلت عند إيداع الأمتعة. استخدمها لمطابقة حقائبك عند الاستلام.",
         },
       }[locale] ?? {
         bagLabel: (i: number, size: string) => `Bag ${i} (${size})`,
@@ -2436,6 +2545,7 @@ export class NotificationService implements INotificationService {
       ja: { subject: "良い旅を！👋", body: "お荷物をお渡ししました。" },
       fa: { subject: "سفر خوبی داشته باشید! 👋", body: "چمدان شما به شما تحویل داده شد." },
       ru: { subject: "Счастливого пути! 👋", body: "Ваш багаж выдан вам." },
+      ar: { subject: "رحلة سعيدة! 👋", body: "تم تسليم أمتعتك إليك." },
     }[locale] ?? { subject: "İyi Yolculuklar! 👋", body: "Valiziniz size teslim edildi." };
 
     if (email.includes("@")) {
@@ -2588,6 +2698,21 @@ export class NotificationService implements INotificationService {
               p1: `Скоро пора забрать багаж из __SHOP__. За позднее получение может взиматься дополнительная плата.`,
               row1: "Пункт",
               row2: "Получение",
+            },
+        ar: girisMi
+          ? {
+              subject: "BagajPark: اقترب موعد تسليم أمتعتك 🎒",
+              heading: "اقترب موعد تسليم أمتعتك 🎒",
+              p1: `اقترب موعد تسليم أمتعتك في __SHOP__. لا تنسَ إظهار رمز QR.`,
+              row1: "المكان",
+              row2: "التسليم",
+            }
+          : {
+              subject: "BagajPark: اقترب موعد استلام أمتعتك 🔔",
+              heading: "اقترب موعد استلام أمتعتك 🔔",
+              p1: `اقترب موعد استلام أمتعتك من __SHOP__. قد يُفرض رسم إضافي على الاستلام المتأخر.`,
+              row1: "المكان",
+              row2: "الاستلام",
             },
       },
       locale,
@@ -2758,6 +2883,17 @@ export class NotificationService implements INotificationService {
           rowPlanned: "Плановое получение",
           open247: "Круглосуточно",
           cta: "Открыть бронирование",
+        },
+        ar: {
+          subject: "BagajPark: أمتعتك لا تزال في المتجر 🧳",
+          heading: "أمتعتك في انتظارك 🧳",
+          p1: `أمتعتك لا تزال في أمان لدى __SHOP__. مرّ لاستلامها في الوقت الذي يناسبك. تجد رقم هاتف المتجر وWhatsApp في صفحة حجزك.`,
+          rowShop: "الموقع",
+          rowAddress: "العنوان",
+          rowHours: "ساعات العمل",
+          rowPlanned: "موعد الاستلام المخطط",
+          open247: "مفتوح 24/7",
+          cta: "عرض الحجز",
         },
       },
       locale,
@@ -2935,6 +3071,19 @@ export class NotificationService implements INotificationService {
           ctaBooking: "Открыть бронирование",
           ctaSearch: "Оформить новое бронирование",
         },
+        ar: {
+          reminderSubject: "BagajPark: انقضى موعد تسليم أمتعتك",
+          reminderHeading: "انقضى موعد تسليم أمتعتك",
+          reminder: "سيُغلق حجزك في __SHOP__ تلقائيًا عند __TIME__. إذا كنت في الطريق، فاتصل بالمتجر__PHONE__، وإلا فأنشئ حجزًا جديدًا.",
+          holdSubject: "BagajPark: المتجر في انتظارك",
+          holdHeading: "المتجر في انتظارك",
+          hold: "يحتفظ __SHOP__ بحجزك حتى __TIME__.",
+          closedSubject: "BagajPark: تم إغلاق حجزك",
+          closedHeading: "تم إغلاق حجزك",
+          closed: "تم إغلاق حجزك في __SHOP__ لأن موعد التسليم قد انقضى. يمكنك إنشاء حجز جديد.",
+          ctaBooking: "عرض الحجز",
+          ctaSearch: "إنشاء حجز جديد",
+        },
       },
       locale,
     );
@@ -3065,6 +3214,13 @@ export class NotificationService implements INotificationService {
           p1: `Количество мест багажа в __SHOP__ было исправлено, и итоговая сумма выросла на __EXTRA__. Подтвердите или отклоните новую сумму.`,
           row1: "Пункт",
           row2: "Новая сумма",
+        },
+        ar: {
+          subject: "BagajPark: تغيّر عدد حقائبك، مطلوب موافقتك 🧳",
+          heading: "تغيّر عدد حقائبك، مطلوب موافقتك 🧳",
+          p1: `تم تصحيح عدد حقائبك في __SHOP__ وزاد المبلغ الإجمالي بمقدار __EXTRA__. يرجى قبول الإجمالي الجديد أو رفضه.`,
+          row1: "الموقع",
+          row2: "الإجمالي الجديد",
         },
       },
       locale,
@@ -3320,6 +3476,13 @@ export class NotificationService implements INotificationService {
         p2: "Записи о прошлых бронированиях хранятся без ваших персональных данных в течение срока, установленного законом.",
         footer: "BagajPark",
       },
+      ar: {
+        subject: "BagajPark: تم حذف حسابك",
+        heading: "تم حذف حسابك",
+        p1: "اكتمل طلب حذف حسابك. تمت إزالة اسمك وبريدك الإلكتروني ورقم هاتفك وصورتك، وبالنسبة إلى المتاجر بيانات الدفع والضرائب (IBAN والرقم الضريبي والاسم القانوني والعنوان)، ولم يعد بالإمكان تسجيل الدخول إلى هذا الحساب.",
+        p2: "تُحفظ سجلات الحجوزات السابقة دون بيانات هويتك طوال فترة الاحتفاظ التي يفرضها القانون.",
+        footer: "BagajPark",
+      },
     }, locale);
     const html = renderEmailHtml({
       locale,
@@ -3387,6 +3550,13 @@ export class NotificationService implements INotificationService {
         p1: `<strong>${shopHtml}</strong> приглашает вас в сотрудники магазина на BagajPark. Приглашение действует 7 дней и одноразовое.`,
         cta: "Принять приглашение",
         footer: "Если вы этого не ожидали, просто проигнорируйте письмо.",
+      },
+      ar: {
+        subject: `BagajPark: دعوة للانضمام إلى فريق ${shopName}`,
+        heading: "تمت دعوتك للانضمام إلى فريق",
+        p1: `دعاك <strong>${shopHtml}</strong> للانضمام كموظف في المتجر على BagajPark. الدعوة صالحة لمدة 7 أيام ويمكن استخدامها مرة واحدة.`,
+        cta: "قبول الدعوة",
+        footer: "إذا لم تكن تتوقع هذه الدعوة، يمكنك تجاهل هذه الرسالة.",
       },
     }, locale);
     const href = link;
@@ -3504,6 +3674,13 @@ export class NotificationService implements INotificationService {
         p1: `У вас ${n} непрочитанных сообщений по бронированию. Последнее сообщение:`,
         cta: "Открыть сообщения",
         footer: "Мы отправляем это письмо, если сообщение не прочитано 15 минут.",
+      },
+      ar: {
+        subject: `BagajPark: عدد الرسائل غير المقروءة: ${n}`,
+        heading: who ? `${who} أرسل إليك رسالة` : "أرسل إليك ضيف رسالة",
+        p1: `عدد الرسائل غير المقروءة بشأن حجزك: ${n}. آخر رسالة:`,
+        cta: "فتح الرسائل",
+        footer: "نرسل هذه الرسالة عندما تبقى رسالة غير مقروءة لمدة 15 دقيقة.",
       },
     }, params.locale);
     const base = getSiteBaseUrl().replace(/\/$/, "");

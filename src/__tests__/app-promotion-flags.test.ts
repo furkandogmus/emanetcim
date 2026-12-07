@@ -136,7 +136,7 @@ describe("onay e-postasi: Uygulamayi indir satiri", () => {
     expect(html).toContain("/app?kaynak=email-onay");
   });
 
-  it.each(["en", "de", "fr", "ja", "fa"])("%s dilinde de satir cevrili", async (locale) => {
+  it.each(["en", "de", "fr", "ja", "fa", "ru", "ar"])("%s dilinde de satir cevrili", async (locale) => {
     mockPrisma.platformSettings.findUnique.mockResolvedValue({ ...ROW, iosAppStoreLive: true, androidPlayLive: true });
     await service.notifyBookingSuccess("guest@example.com", "b1", 500, locale);
     const html = sentHtml();
