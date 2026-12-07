@@ -10,7 +10,7 @@ import { Segmented } from "@/components/Segmented";
 import { RowSkeleton } from "@/components/RowSkeleton";
 import { AppText, Banner, Button, CenterMessage } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
-import { isActiveBooking, useMyBookings } from "@/lib/queries";
+import { isActiveBooking, useGuestMessaging, useMyBookings } from "@/lib/queries";
 import { useAuth } from "@/lib/auth";
 import { useOfflineTickets } from "@/lib/offline-tickets";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -23,6 +23,7 @@ export default function MyBookingsScreen() {
   const query = useMyBookings();
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const { state } = useAuth();
+  const messaging = useGuestMessaging();
 
   // Liste sunucudan gelmediyse (internet yok) cihazdaki biletler gosterilir.
   const offlineTickets = useOfflineTickets(query.isError && !query.data);
@@ -77,12 +78,18 @@ export default function MyBookingsScreen() {
         <FlatList
           data={items}
           keyExtractor={(b) => b.id}
+          extraData={messaging.unread}
           contentContainerStyle={[styles.list, items.length === 0 && { flex: 1 }]}
           refreshControl={
             <RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} tintColor={colors.accent} />
           }
           renderItem={({ item }) => (
-            <BookingRow booking={item} title={item.shopName} onPress={() => router.push(`/bookings/${item.id}`)} />
+            <BookingRow
+              booking={item}
+              title={item.shopName}
+              unread={messaging.unread.get(item.id) ?? 0}
+              onPress={() => router.push(`/bookings/${item.id}`)}
+            />
           )}
           ListEmptyComponent={
             tab === "past" ? (

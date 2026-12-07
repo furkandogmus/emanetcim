@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { StatusBadge } from "@/components/StatusBadge";
+import { UnreadBadge } from "@/components/UnreadBadge";
 import { AppText } from "@/components/ui";
 import { bookingCode } from "@/lib/booking-search";
 import { prefetchBooking } from "@/lib/queries";
@@ -22,6 +23,7 @@ export const BookingRow = memo(function BookingRow({
   onPress,
   highlight,
   partnerView,
+  unread = 0,
 }: {
   booking: BookingSummary;
   title: string;
@@ -29,6 +31,8 @@ export const BookingRow = memo(function BookingRow({
   highlight?: string;
   /** Esnaf listesi: rezervasyon kodu gorunur, durum esnaf diliyle yazilir. */
   partnerView?: boolean;
+  /** Okunmamis rezervasyon mesaji; 0 ise rozet yok. */
+  unread?: number;
 }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
@@ -75,6 +79,7 @@ export const BookingRow = memo(function BookingRow({
         ) : null}
         <View style={styles.meta}>
           <StatusBadge status={booking.status} checkOutTime={booking.checkOutTime} expired={booking.expired} partnerView={partnerView} cancelReason={booking.cancelReason} />
+          <UnreadBadge count={unread} />
           {highlight ? (
             <View style={styles.highlight}>
               <AppText variant="label" style={{ color: colors.white, fontSize: 12 }}>
