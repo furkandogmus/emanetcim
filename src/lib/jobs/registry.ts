@@ -182,6 +182,17 @@ export const JOB_REGISTRY: readonly JobDefinition[] = [
     enforced: true,
   },
   {
+    name: "booking-message-digest",
+    what: "Rezervasyon mesajı 15 dakikadır okunmamışsa alıcıya konuşma başına tek e-posta özeti gönderir.",
+    ifItStops:
+      "Push'u kapalı ya da uygulaması olmayan alıcı mesajı hiç görmez; misafir dükkanın sorusuna yanıt vermeden bırakma saati gelir. `booking_messaging` kapalıyken iş bir şey yapmadan başarılı döner.",
+    method: "POST",
+    // 5 dk; :00 ve :30'a dusmeyen liste (late-dropoff-scan'den bir dakika once).
+    cron: "1,6,11,16,21,26,31,36,41,46,51,56 * * * *",
+    maxStaleHours: 1,
+    enforced: true,
+  },
+  {
     name: "finance-export",
     what: "Finans/mutabakat verisini dışa aktarır.",
     ifItStops: "Mutabakat elle yapılmak zorunda kalır.",

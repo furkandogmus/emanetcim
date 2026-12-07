@@ -73,6 +73,10 @@
 # Calismazsa: Hasar kanıtı fotoğrafları vaat edilen 30 günden uzun saklanır (KVKK); S3 yaşam döngüsü kuralı 365 günde yine siler ama tablo satırları kalır.
 43 3 * * * /opt/emanetci/scripts/call-internal-job.sh --job bag-photo-retention --method POST >> /opt/emanetci/logs/bagajpark-bag-photo-retention.log 2>&1
 
+# Rezervasyon mesajı 15 dakikadır okunmamışsa alıcıya konuşma başına tek e-posta özeti gönderir.
+# Calismazsa: Push'u kapalı ya da uygulaması olmayan alıcı mesajı hiç görmez; misafir dükkanın sorusuna yanıt vermeden bırakma saati gelir. `booking_messaging` kapalıyken iş bir şey yapmadan başarılı döner.
+1,6,11,16,21,26,31,36,41,46,51,56 * * * * /opt/emanetci/scripts/call-internal-job.sh --job booking-message-digest --method POST >> /opt/emanetci/logs/bagajpark-booking-message-digest.log 2>&1
+
 # Finans/mutabakat verisini dışa aktarır.
 # Calismazsa: Mutabakat elle yapılmak zorunda kalır.
 53 2 * * * /opt/emanetci/scripts/call-internal-job.sh --job finance-export --method GET >> /opt/emanetci/logs/bagajpark-finance-export.log 2>&1
