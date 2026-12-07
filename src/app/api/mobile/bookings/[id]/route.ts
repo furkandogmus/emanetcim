@@ -6,6 +6,7 @@ import { toMobileBookingDetail } from "@/lib/mobile-dto";
 import { canAccessBooking, canOperateBookingAtShop } from "@/services/booking/access";
 import { previewCheckOutCharges } from "@/services/booking/check-out";
 import { withCancelReason } from "@/services/booking/cancel-reason";
+import { isMessagingEnabledForBooking } from "@/services/BookingMessageService";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireMobileUser(req);
@@ -31,8 +32,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   // Personel (sahip, yonetici ya da misafirin kendisi degil): sahibin numarasi gitmez.
   const hideShopContact =
     operator && !!requireRole(auth.user, ["ADMIN"]) && b.shop.ownerId !== auth.user.id && b.guestId !== auth.user.id;
+  // Bayrak onbellekli; hesapsiz (kapidan gelen) misafirde konusma yok.
+  const messagingEnabled = !!b.guestId && (await isMessagingEnabledForBooking(b));
   return NextResponse.json({
-    ...toMobileBookingDetail(await withCancelReason(b), { operator, hideShopContact }),
+    ...toMobileBookingDetail(await withCancelReason(b), { operator, hideShopContact, messagingEnabled }),
     checkoutPreview,
   });
 }
