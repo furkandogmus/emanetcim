@@ -1,0 +1,225 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+
+const m = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  user: { id: "u1", role: "GUEST" } as { id: string; role: string; impersonatedBy?: string },
+  svc: {
+    getThread: vi.fn(),
+    send: vi.fn(),
+    unreadCounts: vi.fn(),
+    isEnabled: vi.fn(async () => true),
+  },
+  findMany: vi.fn(async () => [] as unknown[]),
+  createMany: vi.fn(async () => ({ count: 0 })),
+  updateMany: vi.fn(async () => ({ count: 0 })),
+  logError: vi.fn(),
+}));
+
+vi.mock("@/lib/async-timeout", () => ({ fetchWithTimeout: m.fetch }));
+vi.mock("@/lib/mobile-auth", async (orig) => ({
+  ...(await orig<typeof import("@/lib/mobile-auth")>()),
+  requireMobileUser: vi.fn(async () => ({ user: m.user })),
+}));
+vi.mock("@/services/BookingMessageService", () => ({ bookingMessageService: m.svc }));
+vi.mock("@/lib/db", () => ({
+  default: {
+    bookingMessageTranslation: { findMany: m.findMany, createMany: m.createMany },
+    bookingMessage: { updateMany: m.updateMany },
+  },
+}));
+vi.mock("@/lib/logger", () => ({ default: { error: m.logError, warn: vi.fn(), info: vi.fn() } }));
+
+import { GoogleTranslationProvider, GOOGLE_TRANSLATE_URL } from "@/lib/translation/google";
+import { TranslationAccessDeniedError, __setTranslationProviderForTests } from "@/lib/translation";
+import { BookingMessageTranslationService, __resetTranslationPause } from "@/services/BookingMessageTranslationService";
+import { messageWindowClosesAt, messageWindowOpen, sameLanguage, messagePreview } from "@/lib/booking-messaging";
+import { toMobileBookingThread, toMobileMessageUnread } from "@/lib/mobile-dto";
+import * as threadRoute from "@/app/api/mobile/bookings/[id]/messages/route";
+import * as unreadRoute from "@/app/api/mobile/messages/unread/route";
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  __resetTranslationPause();
+  __setTranslationProviderForTests(null);
+  m.user = { id: "u1", role: "GUEST" };
+  m.findMany.mockResolvedValue([]);
+});
+
+describe("Google Translate v2 adaptoru", () => {
+  it("istek: POST, anahtar baslikta (URL'de degil), q dizi, format text", async () => {
+    m.fetch.mockResolvedValue(json(200, { data: { translations: [{ translatedText: "Is my suitcase ready?", detectedSourceLanguage: "tr" }] } }));
+    const out = await new GoogleTranslationProvider("k-123").translate(["Valizim hazır mı?"], "en");
+    expect(out).toEqual([{ text: "Is my suitcase ready?", detectedLang: "tr" }]);
+    const [url, init] = m.fetch.mock.calls[0];
+    expect(url).toBe(GOOGLE_TRANSLATE_URL);
+    expect(url).not.toContain("k-123");
+    expect(init.method).toBe("POST");
+    expect(init.headers["x-goog-api-key"]).toBe("k-123");
+    expect(JSON.parse(init.body)).toMatchObject({ q: ["Valizim hazır mı?"], target: "en", format: "text" });
+    expect(JSON.parse(init.body)).not.toHaveProperty("source");
+  });
+
+  it("403 (IP/API kisiti) ayri hata turu; diger hatalar genel", async () => {
+    m.fetch.mockResolvedValue(json(403, { error: { status: "PERMISSION_DENIED", details: [{ reason: "ACCESS_DENIED" }] } }));
+    await expect(new GoogleTranslationProvider("k").translate(["a"], "en")).rejects.toBeInstanceOf(TranslationAccessDeniedError);
+    m.fetch.mockResolvedValue(json(500, {}));
+    await expect(new GoogleTranslationProvider("k").translate(["a"], "en")).rejects.toThrow("google_translate_http_500");
+    m.fetch.mockResolvedValue(json(200, { data: { translations: [] } }));
+    await expect(new GoogleTranslationProvider("k").translate(["a"], "en")).rejects.toThrow("bad_response");
+  });
+});
+
+describe("ceviri servisi", () => {
+  const msg = { id: "m1", body: "merhaba", sourceLang: "tr", sourceLangDetected: false };
+
+  it("ayni dilde saglayici da DB de sorulmaz", async () => {
+    const translate = vi.fn();
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    const out = await new BookingMessageTranslationService().translationsFor([msg], "tr");
+    expect(out.size).toBe(0);
+    expect(translate).not.toHaveBeenCalled();
+    expect(m.findMany).not.toHaveBeenCalled();
+    expect(sameLanguage("tr-TR", "tr")).toBe(true);
+  });
+
+  it("onbellekteki ceviri saglayiciya gitmez", async () => {
+    const translate = vi.fn();
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    m.findMany.mockResolvedValue([{ messageId: "m1", text: "hello", provider: "fake" }]);
+    const out = await new BookingMessageTranslationService().translationsFor([msg], "en");
+    expect(out.get("m1")?.text).toBe("hello");
+    expect(translate).not.toHaveBeenCalled();
+  });
+
+  it("reddedilen anahtar: bir kez error loglanir, orijinal gosterilir, saglayici dinlenir", async () => {
+    const translate = vi.fn(async () => {
+      throw new TranslationAccessDeniedError("ACCESS_DENIED");
+    });
+    __setTranslationProviderForTests({ id: "google", enabled: true, translate });
+    const svc = new BookingMessageTranslationService();
+    const now = new Date();
+    expect((await svc.translationsFor([msg], "en", now)).size).toBe(0);
+    expect((await svc.translationsFor([msg], "en", new Date(now.getTime() + 1000))).size).toBe(0);
+    expect(translate).toHaveBeenCalledTimes(1);
+    // Dinlenme bitince yeniden dener ama ayni sebebi ikinci kez loglamaz.
+    await svc.translationsFor([msg], "en", new Date(now.getTime() + 11 * 60_000));
+    expect(translate).toHaveBeenCalledTimes(2);
+    expect(m.logError).toHaveBeenCalledTimes(1);
+    expect(String(m.logError.mock.calls[0][1])).toContain("booking_message_translate_key_denied");
+    expect(m.createMany).not.toHaveBeenCalled();
+  });
+
+  it("algilanan dil hedefle ayniysa satir maliyet icin yazilir ama 'cevrildi' gosterilmez", async () => {
+    __setTranslationProviderForTests({
+      id: "fake",
+      enabled: true,
+      translate: vi.fn(async () => [{ text: "hello", detectedLang: "en" }]),
+    });
+    const out = await new BookingMessageTranslationService().translationsFor([{ ...msg, body: "hello" }], "en");
+    // sourceLang tr (gonderenin dili) ama metin aslinda Ingilizce.
+    expect(out.size).toBe(0);
+    expect(m.createMany).toHaveBeenCalledWith({
+      data: [{ messageId: "m1", targetLang: "en", text: "hello", provider: "fake", chars: 5 }],
+      skipDuplicates: true,
+    });
+    expect(m.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["m1"] } }, data: { sourceLang: "en", sourceLangDetected: true } });
+  });
+});
+
+describe("yazma penceresi", () => {
+  const base = { checkOutTime: new Date("2026-12-01T10:00:00Z"), checkedOutAt: null, updatedAt: new Date("2026-11-20T10:00:00Z") };
+  it("teslim: teslim anindan 14 gun; suren rezervasyon acik; iptal: updatedAt + 14 gun", () => {
+    const out = { ...base, status: "CHECKED_OUT", checkedOutAt: new Date("2026-12-02T10:00:00Z") };
+    expect(messageWindowClosesAt(out)?.toISOString()).toBe("2026-12-16T10:00:00.000Z");
+    expect(messageWindowOpen(out, new Date("2026-12-16T09:59:00Z"))).toBe(true);
+    expect(messageWindowOpen(out, new Date("2026-12-16T10:00:00Z"))).toBe(false);
+    expect(messageWindowClosesAt({ ...base, status: "CHECKED_IN" }, new Date("2026-12-10T00:00:00Z"))).toBeNull();
+    expect(messageWindowClosesAt({ ...base, status: "CANCELLED" })?.toISOString()).toBe("2026-12-04T10:00:00.000Z");
+  });
+  it("onizleme tek satir ve kirpik", () => {
+    expect(messagePreview("a\n\n b", 10)).toBe("a b");
+    expect(messagePreview("x".repeat(200), 10)).toHaveLength(10);
+  });
+});
+
+describe("mobil DTO ve uclar", () => {
+  const thread = {
+    ok: true,
+    bookingId: "b1",
+    relation: "guest",
+    guestAccount: true,
+    canSend: true,
+    readOnlyReason: null,
+    closesAt: null,
+    blockedByMe: false,
+    blockedByOther: false,
+    canBlock: true,
+    counterpartName: "Dukkan",
+    shopName: "Dukkan",
+    serverTime: "2026-12-07T10:00:00.000Z",
+    pollIntervalMs: 5000,
+    maxLength: 2000,
+    messages: [
+      { id: "m1", senderRole: "PARTNER", mine: false, text: "hello", original: "merhaba", translated: true, sourceLang: "tr", hidden: false, canReport: true, createdAt: "2026-12-07T09:00:00.000Z" },
+    ],
+  };
+
+  it("thread govdesi: anahtar listesi sabit, 'ok' sizmaz, mesajda openReportCount yalniz yoneticide", () => {
+    const dto = toMobileBookingThread(thread as never);
+    expect(Object.keys(dto).sort()).toEqual(
+      ["blockedByMe", "blockedByOther", "bookingId", "canBlock", "canSend", "closesAt", "counterpartName", "guestAccount", "maxLength", "messages", "pollIntervalMs", "readOnlyReason", "relation", "serverTime", "shopName"].sort(),
+    );
+    expect(Object.keys(dto.messages[0]).sort()).toEqual(
+      ["canReport", "createdAt", "hidden", "id", "mine", "original", "senderRole", "sourceLang", "text", "translated"].sort(),
+    );
+    expect(toMobileMessageUnread({ b1: 2, b2: 3 })).toEqual({ total: 5, bookings: [{ bookingId: "b1", unread: 2 }, { bookingId: "b2", unread: 3 }] });
+  });
+
+  const req = (url: string, init?: RequestInit) => new NextRequest(`https://bagajpark.com${url}`, init as never);
+  const ctx = { params: Promise.resolve({ id: "11111111-1111-4111-8111-111111111111" }) };
+
+  it("GET: 200 + no-store; feature_disabled 404; gecersiz after 400", async () => {
+    m.svc.getThread.mockResolvedValue(thread);
+    const ok = (await threadRoute.GET(req("/api/mobile/bookings/x/messages?lang=en"), ctx))!;
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(m.svc.getThread.mock.calls[0][2]).toMatchObject({ lang: "en", after: null });
+    m.svc.getThread.mockResolvedValue({ ok: false, reason: "feature_disabled" });
+    const off = (await threadRoute.GET(req("/api/mobile/bookings/x/messages"), ctx))!;
+    expect(off.status).toBe(404);
+    expect(await off.json()).toEqual({ error: "feature_disabled" });
+    const bad = (await threadRoute.GET(req("/api/mobile/bookings/x/messages?after=nope"), ctx))!;
+    expect(bad.status).toBe(400);
+  });
+
+  it("POST: 201; rate_limited 429; read_only 409; taklit oturumunda 403", async () => {
+    const post = (body: unknown) => threadRoute.POST(req("/api/mobile/bookings/x/messages", { method: "POST", body: JSON.stringify(body) }), ctx);
+    m.svc.send.mockResolvedValue({ ok: true, message: thread.messages[0] });
+    expect((await post({ body: "selam" }))!.status).toBe(201);
+    m.svc.send.mockResolvedValue({ ok: false, reason: "rate_limited" });
+    expect((await post({ body: "selam" }))!.status).toBe(429);
+    m.svc.send.mockResolvedValue({ ok: false, reason: "read_only" });
+    expect((await post({ body: "selam" }))!.status).toBe(409);
+    expect((await post({ nope: 1 }))!.status).toBe(400);
+    m.user = { id: "u1", role: "GUEST", impersonatedBy: "admin1" };
+    m.svc.send.mockClear();
+    expect((await post({ body: "selam" }))!.status).toBe(403);
+    expect(m.svc.send).not.toHaveBeenCalled();
+  });
+
+  it("okunmamis: bayrak kapaliysa 404 feature_disabled", async () => {
+    m.svc.isEnabled.mockResolvedValueOnce(false);
+    const r = (await unreadRoute.GET(req("/api/mobile/messages/unread?side=guest")))!;
+    expect(r.status).toBe(404);
+    m.svc.unreadCounts.mockResolvedValue({ b1: 1 });
+    const ok = (await unreadRoute.GET(req("/api/mobile/messages/unread?side=guest")))!;
+    expect(await ok.json()).toEqual({ total: 1, bookings: [{ bookingId: "b1", unread: 1 }] });
+  });
+});
