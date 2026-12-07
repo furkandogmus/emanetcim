@@ -9,6 +9,7 @@ import {
 } from "@/services/booking/guest-checkout";
 import prisma from "@/lib/db";
 import { actionErrorKey } from "@/lib/action-error";
+import { moneyToNumber } from "@/lib/money";
 import { revalidatePathAllLocales } from "@/lib/revalidate-locales";
 import { validateBookingStayWindow } from "@/lib/booking-server-price";
 import { getPricingRules } from "@/lib/platform-settings";
@@ -19,7 +20,11 @@ import { resolveServerSessionId } from "@/lib/analytics-server";
 import { getLocale } from "next-intl/server";
 import logger from "@/lib/logger";
 import { AFFILIATE_COOKIE } from "@/services/AffiliateService";
-import { POSTER_COOKIE, verifyPosterAttribution } from "@/lib/booking-source";
+import {
+  POSTER_COOKIE,
+  marketingAttributionFromCookies,
+  verifyPosterAttribution,
+} from "@/lib/booking-source";
 import { requireUser, actionSession } from "@/lib/action-auth";
 import { canGuestSelfCancel } from "@/services/booking/access";
 import { guestCancelOptions } from "@/lib/booking-closure";
@@ -61,7 +66,7 @@ const CHECKOUT_REJECTION_TO_KEY: Record<Exclude<GuestCheckoutRejection, BookingR
  * hiz siniri, cerezler ve hata anahtari.
  */
 export async function createBookingAction(data: CreateBookingInput) {
-  await headers();
+  const headerStore = await headers();
   const ip = await getClientIp();
 
   if (!(await rateLimit(`booking_create:${ip}`, 10, 10 * 60 * 1000))) {
@@ -108,6 +113,11 @@ export async function createBookingAction(data: CreateBookingInput) {
       // Afis atfi yalnizca istatistik; imza + pencere burada, dukkan serviste dogrulanir.
       posterShopId: verifyPosterAttribution(cookieStore.get(POSTER_COOKIE)?.value),
       analyticsSessionId: await resolveServerSessionId(userId),
+      // Pazarlama onayi `bp_mkt` cerezinden; yoksa TikTok'a hicbir sey gitmez.
+      marketing: marketingAttributionFromCookies((name) => cookieStore.get(name)?.value, {
+        ip: ip === "unknown" ? null : ip,
+        userAgent: headerStore.get("user-agent"),
+      }),
     });
   } catch (e: unknown) {
     logger.error({ err: e, shopId: data.shopId }, "create_booking_action_failed");
@@ -139,6 +149,8 @@ export async function createBookingAction(data: CreateBookingInput) {
   return {
     success: true as const,
     bookingId: result.booking.id,
+    // Tarayici `PlaceAnOrder` olayinin tutari: sunucunun yazdigi, istemcinin hesabi degil.
+    totalPrice: moneyToNumber(result.booking.totalPrice),
     qrCodeToken: result.booking.qrCodeToken,
     status: result.booking.status,
   };

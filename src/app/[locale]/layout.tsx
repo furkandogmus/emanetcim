@@ -18,6 +18,8 @@ import MobileNav from "@/components/layout/MobileNav";
 import CookieConsent from "@/components/CookieConsent";
 import AppOpenBanner from "@/components/app-promo/AppOpenBanner";
 import ConsentAwareAnalytics from "@/components/ConsentAwareAnalytics";
+import TikTokPixel from "@/components/TikTokPixel";
+import { isTikTokTrackingEnabled } from "@/services/TikTokEventsService";
 import AnalyticsPageView from "@/components/AnalyticsPageView";
 import CrispChat from "@/components/CrispChat";
 import VerificationBanner from "@/components/layout/VerificationBanner";
@@ -191,6 +193,9 @@ export default async function RootLayout({
   const tSEO = await getTranslations({ locale, namespace: "SEO" });
   const tCommon = await getTranslations({ locale, namespace: "Common" });
   const messages = await getMessages();
+  // Yonetici bayragi; sayfaya gomulur, kapaliyken istemci pixel'i hic yuklemez.
+  // ISR (`revalidate`) yuzunden onbellekli sayfalara en gec ~5 dk'da yansir.
+  const tiktokEnabled = await isTikTokTrackingEnabled();
   /**
    * Ödeme modu: ortam değişkeninden türer, VERİTABANINA DOKUNMAZ.
    * Kök layout'un DB sorgusu yapması hem her istekte bir tur demekti hem de
@@ -361,8 +366,9 @@ export default async function RootLayout({
             <AppOpenBanner />
             <ReferralCapture />
             <MobileNav />
-            <CookieConsent />
+            <CookieConsent tiktokEnabled={tiktokEnabled} />
             <ConsentAwareAnalytics />
+            <TikTokPixel enabled={tiktokEnabled} />
             <AnalyticsPageView />
             <CrispChat />
           </Providers>

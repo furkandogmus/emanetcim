@@ -47,7 +47,7 @@ const securityHeaders = [
         kendi makinesinde aciliyor, ki orada zaten Turbopack'in kendisi de
         derlenmemis kod calistiriyor.
       */
-      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat`,
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"} https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat https://analytics.tiktok.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.crisp.chat",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com https://*.crisp.chat",
@@ -61,7 +61,13 @@ const securityHeaders = [
         LocationPicker.tsx → nominatim, map-style.ts → openfreemap, Crisp/
         Plausible/Cloudflare Insights widget'lari).
       */
-      "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat wss://*.relay.crisp.chat wss://*.relay.rescue.crisp.chat",
+      /*
+        TikTok pixel (2026-12-07): `events.js` ve eklentileri `analytics.tiktok.com`dan
+        gelir, olaylari oraya yollar; IPv6 zenginlestirmesi `analytics-ipv6.tiktokw.us`.
+        Pixel yalnizca bayrak + pazarlama onayiyla yuklenir; yeni bir host isterse
+        yalnizca-rapor CSP'si `/api/csp-report`a yazar.
+      */
+      "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat wss://*.relay.crisp.chat wss://*.relay.rescue.crisp.chat https://analytics.tiktok.com https://analytics-ipv6.tiktokw.us",
       // MapLibre GL blob: üzerinden web worker üretir; yoksa /search haritası CSP'ye takılır.
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",

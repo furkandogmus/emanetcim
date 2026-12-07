@@ -19,10 +19,11 @@ describe("güvenlik başlıkları", () => {
 /**
  * Report-Only eklenirken ZORUNLU CSP'nin tek baytı bile değişmemeli: o değişiklik
  * bu PR'ın kapsamı değil ve sessizce gevşerse hiçbir test fark etmezdi.
- * Beklenen değerler bu PR'dan önceki `main`den (9e14d604) birebir alındı.
+ * Beklenen değerler bu PR'dan önceki `main`den (9e14d604) birebir alındı; 2026-12-07'de
+ * TikTok pixel hostları bilerek eklendi (script-src + connect-src).
  */
 const ENFORCED_PRODUCTION =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.crisp.chat; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://*.crisp.chat; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat wss://*.relay.crisp.chat wss://*.relay.rescue.crisp.chat; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat https://analytics.tiktok.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.crisp.chat; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://*.crisp.chat; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://plausible.io https://static.cloudflareinsights.com https://*.crisp.chat wss://*.relay.crisp.chat wss://*.relay.rescue.crisp.chat https://analytics.tiktok.com https://analytics-ipv6.tiktokw.us; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 const ENFORCED_DEV = ENFORCED_PRODUCTION.replace("'unsafe-inline' https://plausible.io", "'unsafe-inline' 'unsafe-eval' https://plausible.io");
 
 async function headersFor(nodeEnv: string) {
@@ -68,6 +69,16 @@ describe("CSP: zorunlu + yalnızca rapor", () => {
     // Report-Only'de yok sayilir; yalnizca konsol uyarisi uretirdi.
     expect(directives.has("frame-ancestors")).toBe(false);
     expect(h.get("Reporting-Endpoints")).toBe('csp-endpoint="/api/csp-report"');
+  });
+
+  it("TikTok pixel hostlari zorunlu ve yalnızca-rapor CSP'de", async () => {
+    const h = await headersFor("production");
+    for (const csp of [h.get("Content-Security-Policy"), h.get("Content-Security-Policy-Report-Only")]) {
+      const d = new Map((csp ?? "").split("; ").map((x) => [x.split(" ")[0], x.split(" ").slice(1)] as const));
+      expect(d.get("script-src")).toContain("https://analytics.tiktok.com");
+      expect(d.get("connect-src")).toContain("https://analytics.tiktok.com");
+      expect(d.get("connect-src")).toContain("https://analytics-ipv6.tiktokw.us");
+    }
   });
 });
 

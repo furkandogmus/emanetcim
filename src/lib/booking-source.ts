@@ -1,4 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  MARKETING_CONSENT_COOKIE,
+  TIKTOK_BROWSER_ID_COOKIE,
+  TIKTOK_CLICK_ID_COOKIE,
+  sanitizeTikTokId,
+} from "@/lib/marketing-consent";
 
 /**
  * Rezervasyon kanali (`Booking.source`). Yalnizca istatistik: fiyat, indirim, komisyon
@@ -70,4 +76,32 @@ export function clientPosterAttribution(
   if (typeof input.capturedAt !== "string") return null;
   const at = Date.parse(input.capturedAt);
   return withinWindow(at, now.getTime()) ? input.shopId.toLowerCase() : null;
+}
+
+/**
+ * TikTok pazarlama atfi (2026-12-07). Yalnizca istatistik/olcum: fiyat ve komisyon
+ * okumaz. Onay cerezi yoksa HICBIR alan donmez, ttclid cerezi orada dursa bile.
+ */
+export type MarketingAttribution = {
+  consentAt: Date;
+  tiktokClickId: string | null;
+  tiktokBrowserId: string | null;
+  /** Events API eslestirmesi icin; veritabanina yazilmaz. */
+  ip: string | null;
+  userAgent: string | null;
+};
+
+export function marketingAttributionFromCookies(
+  getCookie: (name: string) => string | undefined,
+  request: { ip: string | null; userAgent: string | null },
+  now: Date = new Date(),
+): MarketingAttribution | null {
+  if (getCookie(MARKETING_CONSENT_COOKIE) !== "1") return null;
+  return {
+    consentAt: now,
+    tiktokClickId: sanitizeTikTokId(getCookie(TIKTOK_CLICK_ID_COOKIE)),
+    tiktokBrowserId: sanitizeTikTokId(getCookie(TIKTOK_BROWSER_ID_COOKIE)),
+    ip: request.ip,
+    userAgent: request.userAgent?.slice(0, 512) || null,
+  };
 }
