@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 
 const SendSchema = z.object({ body: z.string(), lang: z.string().max(10).optional() });
 
-/** Mesaj gonderir: `{ body, lang? }`. Basarida `{ message }` (201). */
+/** Mesaj gonderir: `{ body, lang? }`, istege bagli `Idempotency-Key` basligi. Basarida `{ message }` (201; tekrar 200). */
 export async function POST(req: NextRequest, { params }: Ctx) {
   const auth = await requireMobileUser(req);
   if ("error" in auth) return auth.error;
@@ -58,7 +58,9 @@ export async function POST(req: NextRequest, { params }: Ctx) {
 
   const r = await bookingMessageService.send({ ...auth.user, ip: clientIpFromRequest(req) }, bookingId, parsed.data.body, {
     lang: viewerLang(req, parsed.data.lang),
+    idempotencyKey: req.headers.get("idempotency-key")?.trim() || null,
   });
   if (!r.ok) return NextResponse.json({ error: r.reason }, { status: BOOKING_MESSAGE_ERROR_STATUS[r.reason] });
-  return NextResponse.json({ message: toMobileBookingMessage(r.message) }, { status: 201 });
+  // Tekrar deneme (ayni `Idempotency-Key`): ilk mesaj 200 ile doner, yeni satir ve bildirim yok.
+  return NextResponse.json({ message: toMobileBookingMessage(r.message) }, { status: r.replayed ? 200 : 201 });
 }

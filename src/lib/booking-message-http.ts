@@ -15,4 +15,6 @@ export const BOOKING_MESSAGE_ERROR_STATUS: Record<BookingMessageFailure, number>
   empty: 400,
   too_long: 400,
   invalid_reason: 400,
+  invalid_data: 400,
+  idempotency_conflict: 409,
 };

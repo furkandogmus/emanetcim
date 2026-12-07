@@ -249,6 +249,16 @@ describe("mobil DTO ve uclar", () => {
     m.svc.send.mockResolvedValue({ ok: false, reason: "read_only" });
     expect((await post({ body: "selam" }))!.status).toBe(409);
     expect((await post({ nope: 1 }))!.status).toBe(400);
+    // Idempotency-Key basligi servise gider; tekrar (replayed) 200 doner.
+    m.svc.send.mockResolvedValue({ ok: true, replayed: true, message: thread.messages[0] });
+    const replay = await threadRoute.POST(
+      req("/api/mobile/bookings/x/messages", { method: "POST", body: JSON.stringify({ body: "selam" }), headers: { "Idempotency-Key": "abc12345-key" } }),
+      ctx,
+    );
+    expect(replay!.status).toBe(200);
+    expect(m.svc.send.mock.lastCall?.[3]).toMatchObject({ idempotencyKey: "abc12345-key" });
+    m.svc.send.mockResolvedValue({ ok: false, reason: "invalid_data" });
+    expect((await post({ body: "selam" }))!.status).toBe(400);
     m.user = { id: "u1", role: "GUEST", impersonatedBy: "admin1" };
     m.svc.send.mockClear();
     expect((await post({ body: "selam" }))!.status).toBe(403);
