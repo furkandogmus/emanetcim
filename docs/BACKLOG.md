@@ -103,8 +103,6 @@ komisyon faturası KDV dahil mi, `PaymentSplit`'te oran enstantanesi tutulacak m
 | SEO/büyüme | Bing Webmaster Tools; partner noktaları için Google Business Profile; ana sayfa şehir kartlarındaki Unsplash hotlink görselleri yerel optimize görsele |
 | Yönetim | Platform ayarında tek tıkla geri alma (her değişiklik zaten `AuditLog`'da); bildirimde kanal başına opt-out |
 | Kalite | CI'da coverage eşiği; yük testinin (`tests/stress/`) düzenli koşumu; yüklenen görsellerde virüs taraması |
-| Kapasite | Bayat `APPROVED` → `CHECKED_IN` (`booking/check-in.ts`, durum geçişi) ve `PENDING` → `PAID` (`PaymentService`, `markAsPaid` yolu) rezervasyonu kapasite sayımına geri sokuyor, ama kapasiteye bakmıyor: `assertCapacityTx` bekleyen durumları yalnızca son 24 saatte sayıyor. Geçiş `withShopCapacityLock` altında `assertCapacityTx` ile yapılmalı |
-| Kupon (web) | Web checkout kupon indirimini hiç göstermiyor (sunucu önizlemesi yalnızca aracı linkinde çalışıyor); rezervasyon sırasında kullanılamaz hale gelen kupon sessizce tam fiyata düşüyor. Önce her web checkout'a sunucu fiyatlı önizleme, sonra web de `expectedTotal` göndersin (mobildeki `price_changed` yolu, 7 dilde metin) |
 
 Ürün fikirleri (karar verilmedi): güvenilirlik rozetleri (`response-times` işi veriyi
 hesaplıyor), bildirim tercih merkezi ve esnaf "sessiz saat"i, toplu fiyat/kapasite
@@ -162,3 +160,26 @@ durum yeniden okunuyor (`CHECKED_IN` değilse gönderilmez). Push ve e-posta bir
 bağımsız. Yeni cron yok: aynı `booking-reminders` işi (`7,22,37,52 * * * *`) çağırıyor.
 Migrasyon yok. Esnaf tarafı değişmedi.
 
+### 2026-12-08 — bayat geçişte kapasite, web kupon önizlemesi (§2'den iki satır kapandı)
+
+**Kapasite.** Bayat (giriş saati 24 saatten eski) `APPROVED` → `CHECKED_IN` ve `PENDING` → `PAID`
+rezervasyonu kapasite sayımına geri sokuyordu, kapasiteye bakılmadan. İki geçiş de artık
+`withShopCapacityLock` altında (READ COMMITTED, önce `Shop` satırı `FOR UPDATE`) ve rezervasyon
+sayım dışındaysa `assertCapacityTx`'i soruyor (`src/services/booking/capacity-reentry.ts`; bayatlık
+kuralı `isOutsideCapacityCount`, sayımla aynı sabitten).
+
+- **Check-in (karar):** valiz tezgâhta olduğu için sert engel yok. Dolu dükkanda `CAPACITY_FULL`
+  döner, esnaf "Kapasite dolu, yine de teslim al" onayıyla (`overCapacity`, web ve mobil) geçer;
+  olay `over_capacity: true`, denetim `booking.checkin_over_capacity`. Onayı dükkanda işlem yetkisi
+  olan herkes verir (saat dışı onayından farklı: çalışan da). Kontrol tahsilattan önce yapılır.
+- **Ödeme (karar):** PSP geri çağrısı asla düşürülmez. Aşımda `PAID` yazılır, olaya
+  `capacity_exceeded: true`, yöneticiye `booking.capacity_exceeded_on_payment` denetim kaydı.
+- Testler: `capacity-reentry.integration.test.ts` (gerçek DB, kilit sırası zorlanmış; eski kodda
+  6 testin 4'ü kırmızı), `checkin-capacity-reentry.test.ts`, `PaymentService.test.ts`.
+
+**Web kupon.** Her web checkout artık sunucu fiyatlı önizleme alıyor (`previewCheckoutAction` →
+`quoteCheckout`, mobil `checkout/quote` ile aynı gövde; saat oturtma ve tutar rezervasyonla aynı
+`priceCheckoutStay`'den). Kupon satırı ve durum metni görünür, toplam sunucudan; rezervasyon her
+zaman `expectedTotal` gönderir. `price_changed`te önizleme yenilenir; istenen kupon düştüyse
+`Errors.couponNoLongerValid` (mobilde `reason: coupon_unavailable`). Aracı önizlemesi
+(`previewAffiliateCheckoutAction`) bunun içinde eridi.
