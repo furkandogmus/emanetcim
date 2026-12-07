@@ -35,13 +35,15 @@ const KNOWN_ERRORS = new Set([
 function mergeMessages(prev: MessageView[], next: MessageView[]): MessageView[] {
   const byId = new Map(prev.map((m) => [m.id, m]));
   for (const m of next) byId.set(m.id, m);
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // Sunucuyla ayni sira: (createdAt, id); ayni milisaniyedeki iki mesaj yer degistirmez.
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 
 /**
  * Rezervasyon sohbeti (misafir, esnaf, yonetici). Websocket yok: acik ve gorunur sekmede
- * `pollIntervalMs`de bir yoklar, sekme gizlenince durur. Yonetici gorunumu YOKLAMAZ: her
- * okuma denetim kaydi yazar, kayit yalnizca bilincli acilislari tutsun.
+ * `pollIntervalMs`de bir yoklar, sekme gizlenince durur. Yonetici okumasi (dogrudan ya da
+ * "olarak goruntule") YOKLAMAZ: her okuma denetim kaydi yazar. Karar `audience`tan degil
+ * sunucunun bildirdigi iliskiden: misafir sayfasini goruntuleyen yonetici de yoklamaz.
  */
 export default function BookingChat({
   bookingId,
@@ -74,6 +76,8 @@ export default function BookingChat({
   const [blockOpen, setBlockOpen] = useState(false);
   const [hideFor, setHideFor] = useState<string | null>(null);
   const [hideReason, setHideReason] = useState("");
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const cursor = useRef<string | null>(null);
   const inFlight = useRef(false);
   const listRef = useRef<HTMLOListElement>(null);
@@ -94,8 +98,10 @@ export default function BookingChat({
           return;
         }
         const { messages: incoming, ...rest } = r.data;
-        cursor.current = rest.serverTime;
+        // Ortusen imlec (sunucu `serverTime - 30 sn` verir); tekrar gelenler kimlikle birlesir.
+        cursor.current = rest.nextAfter;
         setMeta(rest);
+        if (!incremental) setHasOlder(rest.hasMore);
         setMessages((prev) => (incremental ? mergeMessages(prev, incoming) : incoming));
       } catch {
         // Gecici ag hatasi: bir sonraki yoklama yeniden dener.
@@ -110,13 +116,16 @@ export default function BookingChat({
     void load(false);
   }, [load]);
 
+  const pollable = !!meta && !disabled && meta.relation !== "admin" && meta.readOnlyReason !== "impersonation";
+  const pollMs = meta?.pollIntervalMs ?? 0;
+
   // Gorunur sekmede yoklama; gizliyken durur, geri gelince hemen bir kez okur.
   useEffect(() => {
-    if (audience === "admin" || !meta || disabled) return;
+    if (!pollable) return;
     let timer: ReturnType<typeof setInterval> | null = null;
     const start = () => {
       if (timer || document.visibilityState !== "visible") return;
-      timer = setInterval(() => void load(true), meta.pollIntervalMs);
+      timer = setInterval(() => void load(true), pollMs);
     };
     const stop = () => {
       if (timer) clearInterval(timer);
@@ -134,7 +143,7 @@ export default function BookingChat({
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [audience, meta, disabled, load]);
+  }, [pollable, pollMs, load]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -142,6 +151,23 @@ export default function BookingChat({
   }, [messages.length]);
 
   if (disabled || !meta) return null;
+
+  async function loadOlder() {
+    const oldest = messages[0]?.createdAt;
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const r = await getBookingThreadAction(bookingId, locale, null, oldest);
+      if (r.success) {
+        setHasOlder(r.data.hasMore);
+        setMessages((prev) => mergeMessages(prev, r.data.messages));
+      }
+    } catch {
+      setError(t("errors.generic"));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   async function send() {
     const body = text.trim();
@@ -223,7 +249,7 @@ export default function BookingChat({
           )}
         </div>
         <div className="flex shrink-0 gap-2">
-          {audience === "admin" && (
+          {!pollable && (
             <button
               type="button"
               onClick={() => void load(false)}
@@ -257,6 +283,18 @@ export default function BookingChat({
           aria-labelledby={headingId}
           className="mb-4 max-h-[28rem] space-y-3 overflow-y-auto"
         >
+          {hasOlder && (
+            <li className="text-center">
+              <button
+                type="button"
+                onClick={() => void loadOlder()}
+                disabled={loadingOlder}
+                className="min-h-[2.75rem] text-xs font-bold text-gray-500 underline disabled:opacity-50"
+              >
+                {t("loadOlder")}
+              </button>
+            </li>
+          )}
           {messages.length === 0 && <li className="text-sm text-gray-400">{t("empty")}</li>}
           {messages.map((m) => {
             const original = showOriginal.has(m.id);
@@ -297,7 +335,7 @@ export default function BookingChat({
                       {t("report")}
                     </button>
                   )}
-                  {audience === "admin" && (
+                  {meta.relation === "admin" && (
                     <>
                       {m.hidden && <span>{t("hiddenMessage")}</span>}
                       {(m.openReportCount ?? 0) > 0 && <span>{t("reportsCount", { count: m.openReportCount ?? 0 })}</span>}
