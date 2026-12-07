@@ -21,6 +21,8 @@ export default function AdminLayout() {
       <Stack.Screen name="admin/shop-photos/[id]" />
       <Stack.Screen name="admin/shop-schedule/[id]" />
       <Stack.Screen name="admin/reviews" />
+      <Stack.Screen name="admin/booking-messages" />
+      <Stack.Screen name="admin/booking-chat" />
 
       {/* Yonetim araclari */}
       <Stack.Screen name="admin/disputes" />
