@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { ApiError } from "../api";
-import { buildCheckInBody, shouldOfferOutsideHours } from "../check-in-request";
+import { buildCheckInBody, shouldOfferOutsideHours, shouldOfferOverCapacity } from "../check-in-request";
 
 jest.mock("expo-secure-store", () => ({}));
 
@@ -30,5 +30,18 @@ describe("shouldOfferOutsideHours", () => {
   it("baska hatalarda sormaz", () => {
     expect(shouldOfferOutsideHours(new ApiError(400, "PAYMENT_REQUIRED"), false)).toBe(false);
     expect(shouldOfferOutsideHours(new Error("x"), false)).toBe(false);
+  });
+});
+
+describe("kapasite asimi onayi", () => {
+  it("ilk CAPACITY_FULL'da sorar, onayli yinelemede sormaz", () => {
+    expect(shouldOfferOverCapacity(new ApiError(400, "CAPACITY_FULL"), false)).toBe(true);
+    expect(shouldOfferOverCapacity(new ApiError(400, "CAPACITY_FULL"), true)).toBe(false);
+    expect(shouldOfferOverCapacity(new ApiError(400, "SHOP_CLOSED"), false)).toBe(false);
+  });
+
+  it("onay govdeye yalnizca verildiyse yazilir; saat onayiyla birlikte tasinir", () => {
+    expect(buildCheckInBody([], { outsideHours: true, overCapacity: true })).toEqual({ outsideHours: true, overCapacity: true });
+    expect(buildCheckInBody([], { overCapacity: false })).toEqual({});
   });
 });

@@ -21,7 +21,12 @@ import {
   partnerCancelBody,
 } from "@/lib/booking-actions";
 import { errorMessage } from "@/lib/errors";
-import { buildCheckInBody, shouldOfferOutsideHours } from "@/lib/check-in-request";
+import {
+  buildCheckInBody,
+  shouldOfferOutsideHours,
+  shouldOfferOverCapacity,
+  type CheckInConfirmations,
+} from "@/lib/check-in-request";
 import { SEALS_ENABLED } from "@/lib/config";
 import { formatDayTime, formatMoney, formatTime } from "@/lib/format";
 import { usePartnerCancel, usePartnerDashboard, usePartnerLateHold, usePartnerNoShow, usePartnerShop } from "@/lib/queries";
@@ -104,7 +109,7 @@ export function PartnerBookingActions({ booking }: { booking: BookingDetail }) {
   }
 
   const checkIn = useMutation({
-    mutationFn: (vars: { outsideHours?: boolean }) =>
+    mutationFn: (vars: CheckInConfirmations) =>
       api(`/bookings/${booking.id}/check-in`, { method: "POST", body: buildCheckInBody(rows, vars) }),
     onSuccess: () => {
       setError(null);
@@ -128,8 +133,17 @@ export function PartnerBookingActions({ booking }: { booking: BookingDetail }) {
         acik oldugunu bilir. Onaylarsa sunucu teslimi saat disi diye kaydeder.
       */
       if (canOverrideHours && shouldOfferOutsideHours(e, vars.outsideHours === true)) confirmOutsideHours();
+      // Kapasite onayi calisana da acik: valiz tezgahta, onay kayda gecer. Saat onayi korunur.
+      if (shouldOfferOverCapacity(e, vars.overCapacity === true)) confirmOverCapacity(vars);
     },
   });
+
+  function confirmOverCapacity(vars: CheckInConfirmations) {
+    Alert.alert(t("partner.overCapacityTitle"), t("partner.overCapacityBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("partner.overCapacityConfirm"), onPress: () => checkIn.mutate({ ...vars, overCapacity: true }) },
+    ]);
+  }
 
   function confirmOutsideHours() {
     Alert.alert(t("partner.outsideHoursTitle"), t("partner.outsideHoursBody"), [

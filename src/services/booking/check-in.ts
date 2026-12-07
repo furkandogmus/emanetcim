@@ -16,6 +16,13 @@ import { paymentService, type PaymentActor } from '@/services/PaymentService';
 import type { CheckInSealPayload } from '@/services/BookingService';
 import { notifyGuestOfHandover, type HandoverActor } from '@/services/booking/handover';
 import { canOperateBookingAtShop } from '@/services/booking/access';
+import { withShopCapacityLock } from '@/services/booking/capacity-lock';
+import { checkCapacityReentryTx } from '@/services/booking/capacity-reentry';
+import { isOutsideCapacityCount } from '@/services/booking/create';
+import { writeAuditLog } from '@/lib/audit-log';
+
+/** Kilitli kapasite kontrolu onaysiz asim buldu; transaction geri sarilir. */
+class CheckInCapacityFullError extends Error {}
 
 export type CheckInOptions = {
   /**
@@ -30,6 +37,12 @@ export type CheckInOptions = {
    * kendi onay e-postasini zaten aliyor.
    */
   notifyGuest?: boolean;
+  /**
+   * Esnaf "Kapasite dolu, yine de teslim al" onayini verdi. Valiz tezgahta:
+   * fiziksel teslim sert engellenmez, asim olaya ve denetim kaydina yazilir.
+   * Dukkanda islem yetkisi olan herkes verebilir (calisan dahil).
+   */
+  overCapacity?: boolean;
 };
 
 /** Saat disi onayi bu aktor icin gecerli mi? Web ve mobil ayni kurali buradan alir. */
@@ -172,6 +185,26 @@ export async function checkIn(
       });
     }
 
+    /*
+      Bayat rezervasyon (24 saatten eski APPROVED) check-in'de kapasite sayimina
+      geri girer. Kontrol TAHSILATTAN ONCE: dukkanda tahsilat modunda
+      `markCaptured` durumu PAID yapar ve sonraki deneme bayatligi goremezdi.
+    */
+    const reentry = isOutsideCapacityCount(existing, now);
+    const overCapacityConfirmed = opts.overCapacity === true;
+    let overCapacity = false;
+    if (reentry) {
+      const pre = await withShopCapacityLock(
+        existing.shopId,
+        (tx) => checkCapacityReentryTx(tx, existing, 'CHECKED_IN', now),
+        'checkInCapacityPrecheck',
+      );
+      if (!pre.ok) {
+        if (!overCapacityConfirmed) return capacityFull();
+        overCapacity = true;
+      }
+    }
+
     const alreadyCaptured = await paymentService.hasCapturedPayment(bookingId);
     if (!alreadyCaptured) {
       if (paymentService.capabilities.capturesOnline) {
@@ -201,7 +234,11 @@ export async function checkIn(
         };
       }
 
-      const captured = await paymentService.markCaptured({ bookingId, actor });
+      const captured = await paymentService.markCaptured({
+        bookingId,
+        actor,
+        capacityOverride: overCapacityConfirmed,
+      });
       if (!captured.ok) {
         logger.error(
           { bookingId, code: captured.code, message: captured.message },
@@ -215,7 +252,18 @@ export async function checkIn(
       }
     }
 
-    await prisma.$transaction(async (tx) => {
+    await withShopCapacityLock(existing.shopId, async (tx) => {
+      /*
+        Kilitli son kontrol: on kontrolden sonra dolan raf burada gorunur.
+        `existing.status` gecisten onceki durum (tahsilat PAID yapmis olabilir).
+      */
+      if (reentry) {
+        const locked = await checkCapacityReentryTx(tx, existing, 'CHECKED_IN', new Date());
+        if (!locked.ok) {
+          if (!overCapacityConfirmed) throw new CheckInCapacityFullError();
+          overCapacity = true;
+        }
+      }
       const updateResult = await tx.booking.updateMany({
         where: {
           id: bookingId,
@@ -271,7 +319,7 @@ export async function checkIn(
           sealPhotoUrl: seals.sealPhotoUrl ?? null,
         });
       }
-    });
+    }, 'checkIn');
 
     /*
       Atesle-unut: teslim alma yazildi, olay kaydi onu bekletmez. `.catch` sart —
@@ -284,15 +332,30 @@ export async function checkIn(
       actorRole: actor?.role ?? null,
       impersonatedBy: actor?.impersonatedBy ?? null,
       // Saat disi onay denetim izine girer; normal teslimde alan hic yazilmaz.
-      metadata: overrideHours
-        ? { previousStatus: existing.status, outside_hours: true }
-        : { previousStatus: existing.status },
+      metadata: {
+        previousStatus: existing.status,
+        ...(overrideHours ? { outside_hours: true } : {}),
+        ...(overCapacity ? { over_capacity: true } : {}),
+      },
     }).catch((err) => logger.error({ err, bookingId }, "booking_event_checked_in_failed"));
+
+    if (overCapacity) {
+      logger.warn({ bookingId, shopId: existing.shopId, actorId: actor?.id }, 'checkin_over_capacity_confirmed');
+      writeAuditLog({
+        actorUserId: actor?.id ?? null,
+        actorRole: actor?.role ?? 'PARTNER',
+        action: 'booking.checkin_over_capacity',
+        entityType: 'Booking',
+        entityId: bookingId,
+        metadata: { shopId: existing.shopId, impersonatedBy: actor?.impersonatedBy ?? null },
+      });
+    }
 
     if (opts.notifyGuest !== false) notifyGuestOfHandover('checkIn', existing);
 
     return { ok: true };
   } catch (error) {
+    if (error instanceof CheckInCapacityFullError) return capacityFull();
     logger.error({ error }, 'BookingService::checkIn Error');
     const msg = error instanceof Error ? error.message : String(error);
     if (msg === 'duplicate_seal_in_assignments') {
@@ -337,6 +400,14 @@ export async function checkIn(
       message: 'Check-in sırasında beklenmeyen bir hata oluştu.',
     };
   }
+}
+
+function capacityFull(): PartnerCheckInResult {
+  return {
+    ok: false,
+    code: 'CAPACITY_FULL',
+    message: 'Dükkan kapasitesi dolu. Valiz tezgâhtaysa "yine de teslim al" onayıyla devam edebilirsiniz.',
+  };
 }
 
 /**

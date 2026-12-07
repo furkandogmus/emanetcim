@@ -26,12 +26,15 @@ export async function POST(
   let rawSeals: unknown;
   // Saat disi onay yalnizca kesin `true`; kimin kullanabilecegine servis karar verir.
   let outsideHours = false;
+  let overCapacity = false;
   try {
     const body = await req.json();
     if (body && typeof body === "object" && "sealAssignments" in body) {
       rawSeals = body;
     }
     outsideHours = Boolean(body && typeof body === "object" && body.outsideHours === true);
+    // "Kapasite dolu, yine de teslim al" onayi; ayni kesin `true` kurali.
+    overCapacity = Boolean(body && typeof body === "object" && body.overCapacity === true);
   } catch {
     // Gövde yok veya JSON değil — mühürsüz check-in denemesi.
   }
@@ -58,7 +61,7 @@ export async function POST(
       role: auth.user.role,
       impersonatedBy: auth.user.impersonatedBy ?? null,
     },
-    { outsideHours },
+    { outsideHours, overCapacity },
   );
 
   if (!result.ok) {

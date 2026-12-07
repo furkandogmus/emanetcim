@@ -376,7 +376,10 @@
     "partnerLateHold": "Attendre le client (+30 min)",
     "partnerLateHoldDone": "La réservation reste ouverte 30 minutes de plus.",
     "partnerLateHoldLimitReached": "Heure de retrait atteinte ; impossible d’attendre davantage.",
-    "posterNav": "Affiche QR"
+    "posterNav": "Affiche QR",
+    "overCapacityTitle": "La boutique est pleine. Enregistrer quand même ?",
+    "overCapacityBody": "Cette réservation était dépassée et ne comptait plus dans la capacité ; la boutique semble pleine. Si le client est au comptoir et qu’il reste vraiment de la place, vous pouvez quand même enregistrer ; ce sera noté comme dépassement de capacité.",
+    "overCapacityConfirm": "Enregistrer malgré la capacité"
   },
   "Guest": {
     "heroTitle": "Déposez vos bagages, explorez librement",
@@ -1915,7 +1918,8 @@
     "reviewReasonRequired": "Indiquez un motif pour le masquer.",
     "accountDeletionGuest": "Vous pouvez fermer votre compte directement sur cette page.",
     "coordinatesRequired": "Le repère d'une boutique en ligne ne peut pas être supprimé ; vous pouvez le déplacer.",
-    "disputeWindowClosed": "Les dommages ou pertes peuvent être signalés dans les 14 jours suivant le retrait du bagage. Ce délai est dépassé ; contactez-nous pour obtenir de l’aide."
+    "disputeWindowClosed": "Les dommages ou pertes peuvent être signalés dans les 14 jours suivant le retrait du bagage. Ce délai est dépassé ; contactez-nous pour obtenir de l’aide.",
+    "checkInCapacityFull": "La boutique est pleine ; les bagages n’ont pas été enregistrés."
   },
   "Emails": {
     "verificationSubject": "Vérifiez votre e-mail",

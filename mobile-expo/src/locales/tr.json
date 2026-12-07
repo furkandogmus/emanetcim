@@ -412,7 +412,8 @@
       "not_found": "Dükkan bulunamadı.",
       "no_shop": "Aktif bir dükkanın bulunamadı.",
       "limit": "En fazla 8 galeri fotoğrafı eklenebilir; önce birini sil.",
-      "INVALID_SEALS": "İşaretlenen mühür bu rezervasyona ait değil; sayfayı yenile."
+      "INVALID_SEALS": "İşaretlenen mühür bu rezervasyona ait değil; sayfayı yenile.",
+      "CAPACITY_FULL": "Dükkan kapasitesi dolu; valiz teslim alınamadı."
     },
     "myShop": "Dükkanım",
     "photo": "Dükkan fotoğrafı",
@@ -466,7 +467,10 @@
     "olderBookings": "Daha eski kayıtlar",
     "searchResults": "Arama sonuçları",
     "searchMinHint": "Tüm tarihlerde aramak için en az 2 karakter yaz.",
-    "searchMore": "Daha fazla sonuç"
+    "searchMore": "Daha fazla sonuç",
+    "overCapacityTitle": "Kapasite dolu. Yine de teslim alınsın mı?",
+    "overCapacityBody": "Bu rezervasyonun tarihi geçmişti ve kapasiteye sayılmıyordu; dükkan şu an dolu görünüyor. Valiz tezgâhtaysa ve rafta gerçekten yer varsa teslim alabilirsiniz; kayda kapasite aşımı olarak geçer.",
+    "overCapacityConfirm": "Kapasite dolu, yine de teslim al"
   },
   "profile": {
     "title": "Profil",

@@ -376,7 +376,10 @@
     "partnerLateHold": "お客様を待つ (+30分)",
     "partnerLateHoldDone": "予約はさらに30分間保持されます。",
     "partnerLateHoldLimitReached": "受け取り時刻に達したため、これ以上待てません。",
-    "posterNav": "QR ポスター"
+    "posterNav": "QR ポスター",
+    "overCapacityTitle": "収容数が上限です。それでも受け取りますか？",
+    "overCapacityBody": "この予約は日時を過ぎていたため収容数に含まれていませんでした。現在、店舗は満杯に見えます。お客様がカウンターにいて実際に置き場所がある場合は受け取れます。収容数超過として記録されます。",
+    "overCapacityConfirm": "上限超過でも受け取る"
   },
   "Guest": {
     "heroTitle": "荷物を預けて、身軽に街へ",
@@ -1915,7 +1918,8 @@
     "reviewReasonRequired": "非表示にする理由を入力してください。",
     "accountDeletionGuest": "このページから直接アカウントを閉じられます。",
     "coordinatesRequired": "公開中の店舗の位置ピンは削除できません。ピンを移動してください。",
-    "disputeWindowClosed": "破損・紛失の申し立ては、お荷物のお受け取りから14日以内に行えます。期間が過ぎていますので、お問い合わせください。"
+    "disputeWindowClosed": "破損・紛失の申し立ては、お荷物のお受け取りから14日以内に行えます。期間が過ぎていますので、お問い合わせください。",
+    "checkInCapacityFull": "店舗の収容数が上限に達しているため、荷物を受け取れませんでした。"
   },
   "Emails": {
     "verificationSubject": "メールアドレスを確認してください",

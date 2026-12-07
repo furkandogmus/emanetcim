@@ -376,7 +376,10 @@
     "partnerLateHold": "Misafiri bekle (+30 dk)",
     "partnerLateHoldDone": "Rezervasyon 30 dakika daha açık kalacak.",
     "partnerLateHoldLimitReached": "Alma saatine ulaşıldı, daha fazla beklenemez.",
-    "posterNav": "QR afişi"
+    "posterNav": "QR afişi",
+    "overCapacityTitle": "Kapasite dolu. Yine de teslim alınsın mı?",
+    "overCapacityBody": "Bu rezervasyonun tarihi geçmişti ve kapasiteye sayılmıyordu; dükkan şu an dolu görünüyor. Valiz tezgâhtaysa ve rafta gerçekten yer varsa teslim alabilirsiniz; kayda kapasite aşımı olarak geçer.",
+    "overCapacityConfirm": "Kapasite dolu, yine de teslim al"
   },
   "Guest": {
     "heroTitle": "Valizini Güvenle Bırak, Özgürce Gez",
@@ -1992,7 +1995,8 @@
     "reviewReasonRequired": "Gizlemek için gerekçe yazın.",
     "accountDeletionGuest": "Hesabınızı bu sayfadan doğrudan kapatabilirsiniz.",
     "coordinatesRequired": "Yayındaki dükkanın konum pini silinemez; pini taşıyabilirsiniz.",
-    "disputeWindowClosed": "Hasar veya kayıp bildirimi, valizini geri aldıktan sonraki 14 gün içinde yapılabilir. Bu süre doldu; yardım için bizimle iletişime geç."
+    "disputeWindowClosed": "Hasar veya kayıp bildirimi, valizini geri aldıktan sonraki 14 gün içinde yapılabilir. Bu süre doldu; yardım için bizimle iletişime geç.",
+    "checkInCapacityFull": "Dükkan kapasitesi dolu; valiz teslim alınamadı."
   },
   "Emails": {
     "verificationSubject": "E-postanızı Doğrulayın",
