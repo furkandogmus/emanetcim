@@ -87,6 +87,8 @@ jest.mock("@/lib/queries", () => ({
   useBagPhotos: () => ({ data: undefined }),
   useUploadBagPhoto: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useDeleteBagPhoto: () => ({ mutate: jest.fn(), isPending: false }),
+  useGuestMessaging: () => ({ enabled: false, unread: new Map() }),
+  usePartnerMessaging: () => ({ enabled: false, unread: new Map(), total: 0 }),
 }));
 jest.mock("@/lib/search", () => ({ useSearch: () => ({}), defaultWindow: () => ({}) }));
 jest.mock("@/lib/offline-tickets", () => ({

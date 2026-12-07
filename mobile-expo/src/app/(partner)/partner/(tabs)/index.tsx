@@ -11,6 +11,7 @@ import { ShopSwitcher } from "@/components/ShopSwitcher";
 import { BookingRow } from "@/components/BookingRow";
 import { LoadMoreFooter } from "@/components/LoadMoreFooter";
 import { PartnerPulseCard } from "@/components/PartnerPulseCard";
+import { PartnerUnreadMessages } from "@/components/PartnerUnreadMessages";
 import { ShopSetupCard } from "@/components/ShopSetupCard";
 import { Segmented } from "@/components/Segmented";
 import { RowSkeleton } from "@/components/RowSkeleton";
@@ -25,6 +26,7 @@ import {
   usePartnerBookingSearch,
   usePartnerBookings,
   usePartnerDashboard,
+  usePartnerMessaging,
   usePartnerOlderBookings,
 } from "@/lib/queries";
 import { wallInstant, wallParts } from "@/lib/time";
@@ -56,6 +58,7 @@ export default function PartnerBookingsScreen() {
   // Gecmis sekmesi eskiden son 100 kayitta sessizce bitiyordu. Dokunulana kadar istek yok.
   const [olderStart, setOlderStart] = useState<string | null>(null);
   const older = usePartnerOlderBookings(olderStart);
+  const messaging = usePartnerMessaging();
 
   function refreshAll() {
     void query.refetch();
@@ -143,6 +146,7 @@ export default function PartnerBookingsScreen() {
       <FlatList
         data={query.isLoading || isBlockingError(query) ? [] : items}
         keyExtractor={(b) => b.id}
+        extraData={messaging.unread}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={refreshAll} tintColor={colors.accent} />
@@ -150,6 +154,7 @@ export default function PartnerBookingsScreen() {
         ListHeaderComponent={
           <View style={{ gap: space.md }}>
             <StaleQueryBanner query={query} />
+            <PartnerUnreadMessages unread={messaging.unread} bookings={allItems} />
             <ShopSetupCard />
             <PartnerPulseCard />
             <Button
@@ -202,6 +207,7 @@ export default function PartnerBookingsScreen() {
             booking={item}
             partnerView
             title={item.guestName || t("partner.guest")}
+            unread={messaging.unread.get(item.id) ?? 0}
             highlight={fresh.has(item.id) ? t("partner.new") : undefined}
             onPress={() => {
               setFresh((prev) => {

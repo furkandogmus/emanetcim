@@ -20,6 +20,7 @@ export default function GuestLayout() {
       <Stack.Screen name="success" options={{ gestureEnabled: false }} />
       <Stack.Screen name="bookings/[id]" />
       <Stack.Screen name="bookings/modify" />
+      <Stack.Screen name="bookings/chat" />
     </Stack>
   );
 }
