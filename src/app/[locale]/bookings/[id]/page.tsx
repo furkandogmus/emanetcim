@@ -16,6 +16,8 @@ import { Link } from "@/i18n/routing";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import PrintButton from "@/components/guest/PrintButton";
 import BagPhotos from "@/components/bag-photos/BagPhotos";
+import BookingChat from "@/components/booking-messages/BookingChat";
+import { bookingMessageService } from "@/services/BookingMessageService";
 import BookingQrDisplay from "@/components/guest/BookingQrDisplay";
 import BookingDetailActions from "@/components/guest/BookingDetailActions";
 import { moneyToNumber } from "@/lib/money";
@@ -126,6 +128,8 @@ export default async function BookingDetailPage({
   const expired = isBookingExpired(booking, now);
   const late = expired ? null : guestLateNotice(booking, now);
   const tParity = await getTranslations("GuestBookingParity");
+  // Mesajlasma yalniz rezervasyon sahibine ve bayrak aciksa; yonetici konusmayi yonetici sayfasinda okur.
+  const messagingOn = isOwner && (await bookingMessageService.isEnabled(session.user.id).catch(() => false));
   const shopZone = bookingTimeZone(booking.shop);
   const lateTime = late
     ? formatTimeInZone(late.holdUntil ?? late.closeAt, { locale: dateLocale, timeZone: shopZone })
@@ -322,6 +326,12 @@ export default async function BookingDetailPage({
         <div className="print:hidden">
           <BagPhotos bookingId={booking.id} audience={isAdmin && !isOwner ? "admin" : "guest"} />
         </div>
+
+        {messagingOn && (
+          <div className="print:hidden">
+            <BookingChat bookingId={booking.id} audience="guest" timeZone={bookingTimeZone(booking.shop)} />
+          </div>
+        )}
 
         {revisionAwaitingApproval && (
           <div className="print:hidden">

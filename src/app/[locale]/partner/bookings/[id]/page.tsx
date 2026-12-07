@@ -27,6 +27,8 @@ import PartnerBookingClosureActions from "@/components/partner/PartnerBookingClo
 import { noShowAvailableAt } from "@/lib/booking-closure";
 import { decideLateHold, isLateActionableStatus, lateCloseAt } from "@/lib/late-dropoff";
 import PartnerLateHoldAction from "@/components/partner/PartnerLateHoldAction";
+import BookingChat from "@/components/booking-messages/BookingChat";
+import { bookingMessageService } from "@/services/BookingMessageService";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -112,6 +114,7 @@ export default async function PartnerBookingDetailPage({
   const closeAt = lateCloseAt(booking);
   const late = !!closeAt && isLateActionableStatus(booking.status) && now >= booking.checkInTime;
   const holdActive = !!booking.lateHoldUntil && booking.lateHoldUntil > now;
+  const messagingOn = await bookingMessageService.isEnabled(userId).catch(() => false);
 
   return (
     <div className="bg-gray-50 pb-20">
@@ -306,6 +309,9 @@ export default async function PartnerBookingDetailPage({
             canCancel={accessible.find((s) => s.id === booking.shopId)?.relation === "owner"}
           />
         )}
+
+        {/* Hesapsiz (kapidan gelen) misafirde bilesen "mesajlasma yok" notunu gosterir. */}
+        {messagingOn && <BookingChat bookingId={booking.id} audience="partner" timeZone={bookingTimeZone(booking.shop)} />}
       </div>
     </div>
   );

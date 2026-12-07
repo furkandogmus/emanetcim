@@ -28,6 +28,7 @@ import {
   Handshake,
   PhoneCall,
   UserX,
+  MessageCircle,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
@@ -70,6 +71,7 @@ export default function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const t = useTranslations("Admin");
   const tBroadcast = useTranslations("AdminBroadcast");
+  const tMessages = useTranslations("BookingMessages");
 
   return (
     <div className="min-h-screen bg-gray-50 p-10 font-sans">
@@ -352,6 +354,13 @@ export default function AdminDashboardClient({
               >
                 <Flag size={18} className="opacity-40" />
                 {t("reviewModerationNav")}
+              </Link>
+              <Link
+                href="/admin/booking-messages"
+                className="w-full min-h-[3rem] px-5 bg-white/10 rounded-2xl text-xs id-eyebrow hover:bg-white/20 transition-all text-left flex items-center gap-3"
+              >
+                <MessageCircle size={18} className="opacity-40" />
+                {tMessages("adminNav")}
               </Link>
               <Link
                 href="/admin/audit-log"
