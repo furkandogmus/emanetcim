@@ -95,6 +95,13 @@ function Detail({ b, onWeb }: { b: AdminBookingDetail; onWeb: () => void }) {
 
       <AdminBookingActions booking={b} />
 
+      {/* Yonetici okumasi denetim kaydi yazar: konusma yalniz bu dugmeyle acilir, kendiliginden yuklenmez. */}
+      <Button
+        variant="secondary"
+        title={t("bookingMessages.adminShow")}
+        onPress={() => router.push({ pathname: "/admin/booking-chat", params: { id: b.id } })}
+      />
+
       <Block title={t("admin.guest")}>
         <Card style={{ gap: space.md }}>
           <View style={{ gap: 2 }}>
