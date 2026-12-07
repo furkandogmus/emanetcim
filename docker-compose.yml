@@ -178,6 +178,8 @@ services:
       # Rezervasyon mesajlarinin otomatik cevirisi (src/lib/translation). Bossa ceviri
       # yapilmaz, mesajlar orijinal gosterilir; `booking_messaging` bayragindan bagimsiz.
       GOOGLE_TRANSLATE_API_KEY: ${GOOGLE_TRANSLATE_API_KEY:-}
+      # Aylik ceviri karakter butcesi; asilinca ceviri durur, orijinal gosterilir. Bos -> 400000.
+      TRANSLATE_MONTHLY_CHAR_BUDGET: ${TRANSLATE_MONTHLY_CHAR_BUDGET:-}
       # Dukkan fotograflari (src/lib/storage). Anahtarlar bos kalabilir: o zaman
       # EC2 rolu kullanilir. Bu satirlar yokken SSM'deki deger konteynere
       # ulasmiyor, web'deki fotograf dugmesi gizli kaliyordu (2026-10-18).

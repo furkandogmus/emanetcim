@@ -97,6 +97,11 @@ Kurulu anahtar (2026-12-07): GCP projesi `bagajpark-694ad`, anahtar adı
 kısıtı da güncellenmeli**; yoksa her çağrı 403 `ACCESS_DENIED` alır, mesajlar orijinal
 gösterilir ve log'a bir kez `booking_message_translate_key_denied` düşer. Aynı sebeple
 dev ve CI'dan çağrı 403 alır: testler `fetch`i taklit eder, gerçek API'yi çağırmaz.
+
+Maliyet tavanı: `TRANSLATE_MONTHLY_CHAR_BUDGET` (sır değil, opsiyonel; boşsa 400.000 karakter,
+ücretsiz kotanın altında). Ayın kayıtlı karakteri tavanı geçince sağlayıcı çağrılmaz, mesajlar
+orijinal gösterilir ve log'a ayda bir `booking_message_translate_budget_exhausted` düşer.
+Yönetici `/admin/booking-messages` sayfasında bu ayın toplamını ve tavanı görür.
 İstek anahtarı `x-goog-api-key` başlığında taşır (URL'de değil). Rotasyon: yeni anahtarı
 oluştur → SSM'ye yaz → deploy → eskisini GCP'de sil; arada çeviri yalnızca bir kaç dakika
 orijinale düşer, mesajlaşma durmaz. Aylık karakter toplamı `/admin/booking-messages`'ta.
