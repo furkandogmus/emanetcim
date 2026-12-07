@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "@/i18n/routing";
+import PartnerUnreadMessages from "@/components/booking-messages/PartnerUnreadMessages";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
 import PartnerShopSettingsForm from "@/components/partner/PartnerShopSettingsForm";
@@ -113,6 +114,8 @@ interface PartnerClientProps {
   canManage?: boolean;
   /** Afisten / kapidan gelen rezervasyon sayilari (personel de gorur: tutar yok). */
   sourceStats?: ShopSourceStats | null;
+  /** Rezervasyon -> okunmamis mesaj (kisi basina okuma durumu); bayrak kapaliysa bos. */
+  unreadCounts?: Record<string, number>;
 }
 
 export default function PartnerClient({
@@ -139,6 +142,7 @@ export default function PartnerClient({
   hasShopLocation = false,
   canManage = true,
   sourceStats = null,
+  unreadCounts = {},
 }: PartnerClientProps) {
   const t = useTranslations("Partner");
   const tWalkIn = useTranslations("walkIn");
@@ -698,6 +702,8 @@ export default function PartnerClient({
           </div>
         </div>
       )}
+
+      <PartnerUnreadMessages bookings={bookings} counts={unreadCounts} />
 
       {activeTab === "GECMIS" && (
         <PartnerHistoryTab

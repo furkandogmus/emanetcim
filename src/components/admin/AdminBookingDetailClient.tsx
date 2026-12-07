@@ -20,6 +20,7 @@ import Money from "@/components/common/Money";
 import AdminBookingClosureActions from "@/components/admin/AdminBookingClosureActions";
 import { formatInstant } from "@/lib/format-datetime";
 import BagPhotos from "@/components/bag-photos/BagPhotos";
+import AdminBookingMessages from "@/components/booking-messages/AdminBookingMessages";
 
 type Seal = {
   id: string;
@@ -190,6 +191,10 @@ export default function AdminBookingDetailClient({
 
         <div className="mb-6">
           <BagPhotos bookingId={booking.id} audience="admin" />
+        </div>
+
+        <div className="mb-6">
+          <AdminBookingMessages bookingId={booking.id} />
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">

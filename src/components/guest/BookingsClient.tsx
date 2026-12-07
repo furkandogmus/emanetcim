@@ -32,10 +32,13 @@ import { bcp47ForUiLocale } from '@/lib/intl-locale';
 import { signOutWithPush } from '@/lib/web-push-client';
 import { useModalBehavior } from '@/lib/hooks/useModalBehavior';
 import { useActionErrorText } from "@/lib/use-action-error";
+import UnreadBadge from "@/components/booking-messages/UnreadBadge";
 
 interface BookingsClientProps {
   bookings: GuestBookingListItem[];
   pricingRules: PricingRules;
+  /** Rezervasyon -> okunmamis mesaj; bayrak kapaliysa bos. */
+  unreadCounts?: Record<string, number>;
 }
 
 /**
@@ -55,6 +58,7 @@ function statusBadgeClass(status: string): string {
 export default function BookingsClient({
   bookings,
   pricingRules,
+  unreadCounts = {},
 }: BookingsClientProps) {
   const t = useTranslations('Guest');
   const errorText = useActionErrorText();
@@ -204,6 +208,7 @@ export default function BookingsClient({
           <h3 className="mt-3 text-2xl leading-tight font-black text-gray-900">
             {featuredBooking.shop?.name || t('defaultShopName')}
           </h3>
+          <UnreadBadge count={unreadCounts[featuredBooking.id]} />
           <p className="mt-1 text-sm text-gray-500">
             {featuredBooking.shop?.address?.split(',')[0] || t('cityFallback')}
           </p>
@@ -257,6 +262,7 @@ export default function BookingsClient({
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="truncate font-bold text-gray-900">{booking.shop?.name || t('defaultShopName')}</p>
+                  <UnreadBadge count={unreadCounts[booking.id]} />
                   <p className="text-xs text-gray-500">
                     {formatDateInZone(booking.checkInTime, { locale: dateLocale, timeZone: bookingTimeZone(booking.shop) })} • {formatTryCurrency(moneyToNumber(booking.totalPrice), locale)}
                   </p>
@@ -312,6 +318,7 @@ export default function BookingsClient({
                   </div>
                   <div>
                     <h3 className="font-bold text-gray-900">{booking.shop?.name || t('defaultShopName')}</h3>
+                    <UnreadBadge count={unreadCounts[booking.id]} />
                     <div className="flex items-center gap-1 text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                       <MapPin size={10} />
                       {booking.shop?.address?.split(',')[0] || t('cityFallback')}

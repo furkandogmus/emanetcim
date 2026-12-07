@@ -6,6 +6,7 @@ import { analyticsService } from "@/services/AnalyticsService";
 import { partnerEarningsService } from "@/services/PartnerEarningsService";
 import { partnerDashboardService } from "@/services/PartnerDashboardService";
 import { bookingSourceService } from "@/services/BookingSourceService";
+import { bookingMessageService } from "@/services/BookingMessageService";
 import { getEffectiveCommission } from "@/lib/commission";
 import { getPricingRules } from "@/lib/platform-settings";
 import { isStorageConfigured } from "@/lib/storage";
@@ -123,6 +124,10 @@ export default async function PartnerPage({
     esnafta sayi sessizce eksikti.
   */
   const bookings = result.items;
+  // Yalniz aktif dukkanin bu sayfadaki rezervasyonlari; rozet hatasi paneli dusurmez.
+  const unreadCounts = await bookingMessageService
+    .unreadCounts(actor, "partner", { bookingIds: bookings.map((b) => b.id) })
+    .catch(() => ({}));
 
   const money = redactMoneyPropsForStaff(
     {
@@ -162,6 +167,7 @@ export default async function PartnerPage({
       hasShopLocation={shopDetail.latitude != null && shopDetail.longitude != null}
       canManage={canManage}
       sourceStats={sourceStats}
+      unreadCounts={unreadCounts}
     />
   );
 }
