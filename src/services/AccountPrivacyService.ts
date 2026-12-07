@@ -554,6 +554,14 @@ class AccountPrivacyService {
     await tx.mobileInstall.deleteMany({ where: { userId } });
     // Personel uyeligi ve bu e-postaya giden davetler: silinen hesap hicbir dukkanda calismaz.
     await tx.shopMember.deleteMany({ where: { userId } });
+    /*
+      Rezervasyon mesajlari: konusma ve mesaj govdeleri dukkanin kaydi olarak KALIR (rezervasyon
+      gibi); gonderen asagida anonimlesen satira bagli kalir, ad gorunmez. Okuma durumu, sikayet
+      ve misafir olarak taraf oldugu engeller kisiye ozeldir: silinir.
+    */
+    await tx.bookingThreadParticipant.deleteMany({ where: { userId } });
+    await tx.bookingMessageReport.deleteMany({ where: { userId } });
+    await tx.bookingMessageBlock.deleteMany({ where: { guestId: userId } });
     // Valiz fotograflari: acik itiraz kaniti kalir (itiraz kapaninca saklama kurali siler).
     await bagPhotoService.markForGuestErasure(tx, userId, new Date());
     if (email) await tx.shopInvite.deleteMany({ where: { email } });

@@ -66,6 +66,14 @@ const SERVICE_ONLY_MODELS = [
   // basina gelen (servis disindan yazilip karsiliksiz "SUCCESS" uretilmesi)
   // burada hic yasanmasin diye.
   "paymentSplit",
+  // Rezervasyon mesajlasmasi (2026-12-07): yetki, pencere, engel ve hiz siniri tek yerde
+  // (`BookingMessageService`); ilk gunden servis disina kapali.
+  "bookingThread",
+  "bookingMessage",
+  "bookingMessageTranslation",
+  "bookingThreadParticipant",
+  "bookingMessageReport",
+  "bookingMessageBlock",
 ] as const;
 
 /**

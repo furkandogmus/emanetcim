@@ -20,7 +20,7 @@ import path from "node:path";
 const SCHEMA = fs.readFileSync(path.join(process.cwd(), "prisma/schema.prisma"), "utf8");
 
 /** Kullanıcıyı işaret eden alan adları. */
-const USER_REF = /^(userId|guestId|ownerId|actorUserId)\b/;
+const USER_REF = /^(userId|guestId|ownerId|actorUserId|senderId)\b/;
 
 /** Anonimleştirmede SİLİNEN tablolar. */
 const ERASED = new Set([
@@ -34,6 +34,9 @@ const ERASED = new Set([
   "ReviewReport",
   "ReviewBlock",
   "ShopMember",
+  "BookingThreadParticipant",
+  "BookingMessageReport",
+  "BookingMessageBlock",
 ]);
 
 /**
@@ -59,6 +62,9 @@ const KEPT: Record<string, string> = {
   AccountDeletionRequest:
     "Silme talebinin kendisi hesap kapatmanın kaydıdır (kim, ne zaman, kim tamamladı). " +
     "Tamamlanınca iletişim e-postası gönderildikten sonra boşaltılır; satırda kişisel veri kalmaz.",
+  BookingMessage:
+    "Rezervasyon konusmasi dukkanin kaydidir (rezervasyon gibi saklanir); gonderen anonimlesen " +
+    "User satirina bagli kalir, ad/iletisim gorunmez.",
   AnalyticsEvent:
     "Ürün analitiği. SİLİNMİYOR — gerekçesi zayıf ve gözden geçirilmeli (DEFECT_BACKLOG 2026-09-01).",
 };
