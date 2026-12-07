@@ -25,6 +25,9 @@ export const MESSAGE_POLL_INTERVAL_MS = 5_000;
 /** Tek okumada en fazla bu kadar mesaj doner (en yeniler). */
 export const MESSAGE_PAGE_SIZE = 100;
 
+/** `Idempotency-Key` bicimi (checkout ve kapidan rezervasyonla ayni). */
+export const MESSAGE_IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,80}$/;
+
 export const MESSAGE_REPORT_REASONS = ["SPAM", "OFFENSIVE", "HARASSMENT", "FALSE_INFO", "PERSONAL_INFO", "OTHER"] as const;
 export type MessageReportReason = (typeof MESSAGE_REPORT_REASONS)[number];
 export const MESSAGE_REPORT_NOTE_MAX = 500;

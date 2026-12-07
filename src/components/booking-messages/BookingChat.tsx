@@ -79,6 +79,9 @@ export default function BookingChat({
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const cursor = useRef<string | null>(null);
+  // Bekleyen mesajin tekrar-deneme anahtari: zaman asiminda ayni metin yeniden gonderilirse ayni
+  // anahtar gider ve sunucu ikinci satir acmaz. Metin degisirse ya da gonderim basarirsa sifirlanir.
+  const pendingKey = useRef<{ body: string; key: string } | null>(null);
   const inFlight = useRef(false);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -175,12 +178,15 @@ export default function BookingChat({
     setSending(true);
     setError(null);
     try {
-      const r = await sendBookingMessageAction(bookingId, body, locale);
+      const key = pendingKey.current?.body === body ? pendingKey.current.key : crypto.randomUUID();
+      pendingKey.current = { body, key };
+      const r = await sendBookingMessageAction(bookingId, body, locale, key);
       if (!r.success) {
         setError(errorText(r.code));
         if (r.code === "read_only" || r.code === "blocked") void load(false);
         return;
       }
+      pendingKey.current = null;
       setText("");
       setMessages((prev) => mergeMessages(prev, [r.data]));
     } catch {

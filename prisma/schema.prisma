@@ -1685,6 +1685,8 @@ model BookingMessage {
   hiddenReason       String?
   /// Cozulmemis sikayet sayisi: yonetici kuyrugu bununla siralanir.
   openReportCount    Int                         @default(0)
+  /// Istemcinin tekrar-deneme anahtari (`Idempotency-Key`): zaman asimindan sonraki ikinci gonderim yeni satir acmaz.
+  idempotencyKey     String?
   createdAt          DateTime                    @default(now())
   thread             BookingThread               @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender             User?                       @relation("BookingMessageSender", fields: [senderId], references: [id], onDelete: SetNull)
@@ -1695,6 +1697,8 @@ model BookingMessage {
   @@index([openReportCount, createdAt])
   // Yonetici "gizlenenler" kuyrugu.
   @@index([hiddenAt])
+  // NULL'lar cakismaz: anahtarsiz gonderim ve silinmis gonderen etkilenmez.
+  @@unique([senderId, idempotencyKey])
 }
 
 /// (mesaj, hedef dil) basina TEK ceviri: saglayiciya her cift bir kez gider.

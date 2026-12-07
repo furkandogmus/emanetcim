@@ -59,11 +59,20 @@ export async function getBookingThreadAction(
   return asImpersonationRead(() => getThreadActionImpl(bookingId, lang, afterIso, beforeIso));
 }
 
-export async function sendBookingMessageAction(bookingId: string, body: string, lang: string): Promise<Result<MessageView>> {
+/** `idempotencyKey`: bekleyen mesaj basina bir kez uretilir, tekrar denemede ayni gider. */
+export async function sendBookingMessageAction(
+  bookingId: string,
+  body: string,
+  lang: string,
+  idempotencyKey: string | null = null,
+): Promise<Result<MessageView>> {
   const auth = await requireUser();
   if (!auth.ok) return { success: false, code: "auth" };
   if (!uuid.safeParse(bookingId).success) return { success: false, code: "not_found" };
-  const r = await bookingMessageService.send({ ...auth.actor, ip: await getClientIpOrNull() }, bookingId, String(body ?? ""), { lang });
+  const r = await bookingMessageService.send({ ...auth.actor, ip: await getClientIpOrNull() }, bookingId, String(body ?? ""), {
+    lang,
+    idempotencyKey: idempotencyKey ? String(idempotencyKey) : null,
+  });
   return r.ok ? { success: true, data: r.message } : { success: false, code: r.reason };
 }
 

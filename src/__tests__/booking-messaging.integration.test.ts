@@ -246,6 +246,33 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
     expect([...arg.userIds].sort()).toEqual([users.ownerA, users.staffA].sort());
   });
 
+  it("Idempotency-Key: ayni anahtar iki kez tek satir ve tek bildirim; esanli deneme de tek satir", async () => {
+    const id = await booking();
+    const key = `retry-${suf}-a`;
+    const first = await svc.send(actor("guestA"), id, "zaman asimi", { lang: "tr", idempotencyKey: key });
+    const second = await svc.send(actor("guestA"), id, "zaman asimi", { lang: "tr", idempotencyKey: key });
+    expect(first).toMatchObject({ ok: true, replayed: false });
+    expect(second).toMatchObject({ ok: true, replayed: true });
+    expect(second.message.id).toBe(first.message.id);
+    // Esanli iki deneme: biri benzersiz indekse takilir, ilkinin mesajini doner.
+    const key2 = `retry-${suf}-b`;
+    const both = await Promise.all([
+      svc.send(actor("guestA"), id, "esanli", { lang: "tr", idempotencyKey: key2 }),
+      svc.send(actor("guestA"), id, "esanli", { lang: "tr", idempotencyKey: key2 }),
+    ]);
+    expect(both.every((r: { ok: boolean }) => r.ok)).toBe(true);
+    expect(both[0].message.id).toBe(both[1].message.id);
+    const rows = await prisma.bookingMessage.findMany({ where: { thread: { bookingId: id } } });
+    expect(rows).toHaveLength(2);
+    await flush();
+    expect(h.notify.mock.calls.filter(([x]) => x.bookingId === id)).toHaveLength(2);
+    // Anahtarsiz gonderim etkilenmez; baska rezervasyonda ayni anahtar cakisma; bozuk anahtar 400.
+    expect((await svc.send(actor("guestA"), id, "anahtarsiz", { lang: "tr" })).ok).toBe(true);
+    const other = await booking();
+    expect((await svc.send(actor("guestA"), other, "x", { lang: "tr", idempotencyKey: key })).reason).toBe("idempotency_conflict");
+    expect((await svc.send(actor("guestA"), id, "x", { lang: "tr", idempotencyKey: "kisa" })).reason).toBe("invalid_data");
+  });
+
   it("ceviri: (mesaj, dil) basina bir kez; ayni dilde saglayici cagrilmaz", async () => {
     const id = await booking();
     await svc.send(actor("guestA"), id, "valizim nerede", { lang: "tr" });
