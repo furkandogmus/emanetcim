@@ -1,0 +1,66 @@
+import { APP_LOCALES, DEFAULT_APP_LOCALE, type AppLocale } from "@/i18n/locales";
+import { isBookingExpired } from "@/lib/booking-closure";
+
+/** Rezervasyon mesajlasmasinin saf kurallari (web, mobil ve servis ayni sabitleri okur). */
+
+export const BOOKING_MESSAGING_FLAG = "booking_messaging";
+export const MESSAGE_MAX_LENGTH = 2000;
+/** Kullanici basina konusma basina gonderim siniri (Redis `rateLimit`). */
+export const MESSAGE_RATE_LIMIT = { max: 30, windowMs: 10 * 60_000 } as const;
+/** Kapanistan (teslim / iptal / suresi dolma) sonra bu kadar gun yazilabilir. */
+export const MESSAGE_WRITE_WINDOW_DAYS = 14;
+/** Okunmamis mesaj bu kadar bekleyince e-posta ozeti gider. */
+export const MESSAGE_EMAIL_DELAY_MS = 15 * 60_000;
+/** Istemcinin acik ekranda yoklama araligi (web ve mobil ayni deger). */
+export const MESSAGE_POLL_INTERVAL_MS = 5_000;
+/** Tek okumada en fazla bu kadar mesaj doner (en yeniler). */
+export const MESSAGE_PAGE_SIZE = 100;
+
+export const MESSAGE_REPORT_REASONS = ["SPAM", "OFFENSIVE", "HARASSMENT", "FALSE_INFO", "PERSONAL_INFO", "OTHER"] as const;
+export type MessageReportReason = (typeof MESSAGE_REPORT_REASONS)[number];
+export const MESSAGE_REPORT_NOTE_MAX = 500;
+
+/** Bilinmeyen / bolgeli dil etiketini uygulama diline indirger; bilinmiyorsa varsayilan. */
+export function messageLocale(value: string | null | undefined): AppLocale {
+  const base = value?.trim().toLowerCase().split(/[-_]/)[0];
+  return (APP_LOCALES as readonly string[]).includes(base ?? "") ? (base as AppLocale) : DEFAULT_APP_LOCALE;
+}
+
+/** Iki dil etiketi ayni dil mi (`en-GB` ~ `en`). */
+export function sameLanguage(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = a?.trim().toLowerCase().split(/[-_]/)[0];
+  const y = b?.trim().toLowerCase().split(/[-_]/)[0];
+  return !!x && x === y;
+}
+
+export type MessageWindowBooking = {
+  status: string;
+  checkOutTime: Date;
+  checkedOutAt: Date | null;
+  updatedAt: Date;
+};
+
+/**
+ * Konusmanin yazilabilir oldugu son an; `null` = rezervasyon suruyor, pencere acik.
+ * Teslimde gercek teslim ani (yoksa rezerve bitis), suresi dolan kayitta rezerve bitis,
+ * iptalde iptal ani. Iptal anini ayrica tutan alan yok: iptalden sonra `updatedAt`
+ * degismedigi icin o kullanilir (yonetici notu vb. guncelleme pencereyi en fazla uzatir).
+ */
+export function messageWindowClosesAt(b: MessageWindowBooking, now: Date = new Date()): Date | null {
+  const days = MESSAGE_WRITE_WINDOW_DAYS * 86_400_000;
+  if (b.status === "CHECKED_OUT") return new Date((b.checkedOutAt ?? b.checkOutTime).getTime() + days);
+  if (b.status === "CANCELLED") return new Date(b.updatedAt.getTime() + days);
+  if (isBookingExpired(b, now)) return new Date(b.checkOutTime.getTime() + days);
+  return null;
+}
+
+export function messageWindowOpen(b: MessageWindowBooking, now: Date = new Date()): boolean {
+  const closesAt = messageWindowClosesAt(b, now);
+  return closesAt === null || now.getTime() < closesAt.getTime();
+}
+
+/** Bildirim onizlemesi: tek satir, en fazla `max` karakter. */
+export function messagePreview(text: string, max = 120): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+}

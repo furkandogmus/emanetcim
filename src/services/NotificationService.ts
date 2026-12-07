@@ -32,6 +32,7 @@ import type { DisputeStatus } from "@/lib/dispute-status";
 import { APP_STORE_BADGE, GOOGLE_PLAY_BADGE, appLinkHref, getAppStoreFlags } from "@/lib/app-stores";
 import type { EmailAppBadges, EmailWalletButton } from "@/lib/email-template";
 import { walletPassService } from "@/services/WalletPassService";
+import { BOOKING_MESSAGE_PUSH_TITLE, bookingMessageWebPath } from "@/lib/booking-message-copy";
 
 /**
  * NEDEN (2026-08-25): `sendEmail` partner check-in/check-out akışlarında
@@ -3399,6 +3400,124 @@ export class NotificationService implements INotificationService {
     // p1'deki tek etiket dukkan adini saran <strong>; etiket ayiklamak yerine birebir degistirilir.
     const text = `${content.heading}\n\n${content.p1.replace(`<strong>${shopHtml}</strong>`, shopName)}\n\n${href}`;
     await this.sendEmail(email, content.subject, text, undefined, html);
+  }
+  /**
+   * Rezervasyon mesaji push'u (web + mobil). Mobil veride `kind: booking_message` ve
+   * `audience`: personelin rolu `GUEST` oldugu icin uygulama rolden degil bundan yonlendirir.
+   * NotificationLog yazmaz (sohbet her mesajda bir satir uretirdi); e-posta ozeti yazar.
+   */
+  async notifyBookingMessage(params: {
+    userIds: string[];
+    bookingId: string;
+    audience: "guest" | "partner";
+    locale: string;
+    shopName: string;
+    guestName: string | null;
+    preview: string;
+  }): Promise<void> {
+    const copy = pickLocale(BOOKING_MESSAGE_PUSH_TITLE, params.locale);
+    const vars = { shop: plainShopName(params.shopName), guest: params.guestName };
+    const title = params.audience === "guest" ? copy.guest(vars) : copy.partner(vars);
+    const url = bookingMessageWebPath(params.audience, params.bookingId);
+    await Promise.all(
+      params.userIds.map(async (userId) => {
+        const tokens = await prisma.mobilePushToken.findMany({ where: { userId }, select: { token: true } });
+        await Promise.all([
+          tokens.length > 0
+            ? this.deliverMobilePush(
+                tokens.map((t) => t.token),
+                title,
+                params.preview,
+                params.bookingId,
+                { userId, event: "booking_message" },
+                { kind: "booking_message", audience: params.audience },
+              ).catch((err: unknown) => logger.warn({ err, userId }, "booking_message_mobile_push_failed"))
+            : Promise.resolve(),
+          this.sendPush(userId, title, params.preview, params.bookingId, { url, logSkip: false }).catch((err: unknown) =>
+            logger.warn({ err, userId }, "booking_message_web_push_failed"),
+          ),
+        ]);
+      }),
+    );
+  }
+
+  /** Okunmamis mesaj ozeti: konusma basina tek e-posta (bkz. `BookingMessageService.runEmailDigest`). */
+  async sendBookingMessageDigest(params: {
+    email: string;
+    bookingId: string;
+    audience: "guest" | "partner";
+    locale: string;
+    shopName: string;
+    guestName: string | null;
+    count: number;
+    preview: string;
+  }): Promise<void> {
+    const shopName = plainShopName(params.shopName);
+    const who = params.audience === "guest" ? shopName : params.guestName || null;
+    const n = params.count;
+    const content = pickLocale({
+      tr: {
+        subject: `BagajPark: ${n} okunmamış mesaj`,
+        heading: who ? `${who} size yazdı` : "Misafirden mesaj var",
+        p1: `Rezervasyonunuzla ilgili ${n} okunmamış mesajınız var. Son mesaj:`,
+        cta: "Mesajları aç",
+        footer: "Bu e-posta, mesaj 15 dakika okunmadığında gönderilir.",
+      },
+      en: {
+        subject: `BagajPark: ${n} unread message${n === 1 ? "" : "s"}`,
+        heading: who ? `${who} wrote to you` : "A guest wrote to you",
+        p1: `You have ${n} unread message${n === 1 ? "" : "s"} about your booking. Latest message:`,
+        cta: "Open messages",
+        footer: "We send this email when a message has been unread for 15 minutes.",
+      },
+      de: {
+        subject: `BagajPark: ${n} ungelesene Nachricht${n === 1 ? "" : "en"}`,
+        heading: who ? `${who} hat Ihnen geschrieben` : "Ein Gast hat Ihnen geschrieben",
+        p1: `Sie haben ${n} ungelesene Nachricht${n === 1 ? "" : "en"} zu Ihrer Buchung. Letzte Nachricht:`,
+        cta: "Nachrichten öffnen",
+        footer: "Diese E-Mail wird gesendet, wenn eine Nachricht 15 Minuten ungelesen bleibt.",
+      },
+      fr: {
+        subject: `BagajPark : ${n} message${n === 1 ? "" : "s"} non lu${n === 1 ? "" : "s"}`,
+        heading: who ? `${who} vous a écrit` : "Un client vous a écrit",
+        p1: `Vous avez ${n} message${n === 1 ? "" : "s"} non lu${n === 1 ? "" : "s"} concernant votre réservation. Dernier message :`,
+        cta: "Ouvrir les messages",
+        footer: "Cet e-mail est envoyé lorsqu'un message reste non lu pendant 15 minutes.",
+      },
+      ja: {
+        subject: `BagajPark: 未読メッセージ ${n} 件`,
+        heading: who ? `${who} からメッセージが届きました` : "ゲストからメッセージが届きました",
+        p1: `ご予約について未読メッセージが ${n} 件あります。最新のメッセージ:`,
+        cta: "メッセージを開く",
+        footer: "このメールは、メッセージが15分間未読のままの場合に送信されます。",
+      },
+      fa: {
+        subject: `BagajPark: ${n} پیام خوانده‌نشده`,
+        heading: who ? `${who} برای شما پیام فرستاد` : "مهمانی برای شما پیام فرستاد",
+        p1: `${n} پیام خوانده‌نشده درباره رزرو خود دارید. آخرین پیام:`,
+        cta: "باز کردن پیام‌ها",
+        footer: "این ایمیل زمانی ارسال می‌شود که پیامی ۱۵ دقیقه خوانده نشده باشد.",
+      },
+      ru: {
+        subject: `BagajPark: непрочитанных сообщений: ${n}`,
+        heading: who ? `${who} написал(а) вам` : "Вам написал гость",
+        p1: `У вас ${n} непрочитанных сообщений по бронированию. Последнее сообщение:`,
+        cta: "Открыть сообщения",
+        footer: "Мы отправляем это письмо, если сообщение не прочитано 15 минут.",
+      },
+    }, params.locale);
+    const base = getSiteBaseUrl().replace(/\/$/, "");
+    const href = `${base}/${params.locale}${bookingMessageWebPath(params.audience, params.bookingId)}`;
+    const html = renderEmailHtml({
+      locale: params.locale,
+      heading: escapeEmailHtml(content.heading),
+      // Onizleme kullanici girdisi: kacislanir.
+      paragraphs: [content.p1, `<em>${escapeEmailHtml(params.preview)}</em>`],
+      cta: { href, label: content.cta, variant: "button" },
+      footer: content.footer,
+    });
+    const text = `${content.heading}\n\n${content.p1}\n${params.preview}\n\n${href}`;
+    await this.sendEmail(params.email, content.subject, text, params.bookingId, html);
   }
 }
 
