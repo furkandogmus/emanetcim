@@ -18,12 +18,21 @@ const cuid = z.string().min(1).max(40);
 
 type Result<T> = { success: true; data: T } | { success: false; code: BookingMessageFailure | "auth" };
 
-async function getThreadActionImpl(bookingId: string, lang: string, afterIso: string | null): Promise<Result<ThreadView>> {
+function isoOrNull(v: string | null): Date | null {
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
+async function getThreadActionImpl(
+  bookingId: string,
+  lang: string,
+  afterIso: string | null,
+  beforeIso: string | null,
+): Promise<Result<ThreadView>> {
   // Goruntuleme oturumunda hedefin gozuyle OKUR (yonetici okumasi olarak denetime yazilir).
   const session = await actionSession();
   if (!session?.user?.id) return { success: false, code: "auth" };
   if (!uuid.safeParse(bookingId).success) return { success: false, code: "not_found" };
-  const after = afterIso ? new Date(afterIso) : null;
   const impersonatedBy = session.impersonation && "adminId" in session.impersonation ? session.impersonation.adminId : undefined;
   const r = await bookingMessageService.getThread(
     {
@@ -33,7 +42,7 @@ async function getThreadActionImpl(bookingId: string, lang: string, afterIso: st
       ...(session.impersonation ? { impersonatedBy: impersonatedBy ?? "unknown" } : {}),
     },
     bookingId,
-    { lang, after: after && !Number.isNaN(after.getTime()) ? after : null },
+    { lang, after: isoOrNull(afterIso), before: isoOrNull(beforeIso) },
   );
   if (!r.ok) return { success: false, code: r.reason };
   const { ok: _ok, ...data } = r;
@@ -41,8 +50,13 @@ async function getThreadActionImpl(bookingId: string, lang: string, afterIso: st
 }
 
 /** Salt okuma: "olarak goruntule" oturumunda da calisir. */
-export async function getBookingThreadAction(bookingId: string, lang: string, afterIso: string | null = null): Promise<Result<ThreadView>> {
-  return asImpersonationRead(() => getThreadActionImpl(bookingId, lang, afterIso));
+export async function getBookingThreadAction(
+  bookingId: string,
+  lang: string,
+  afterIso: string | null = null,
+  beforeIso: string | null = null,
+): Promise<Result<ThreadView>> {
+  return asImpersonationRead(() => getThreadActionImpl(bookingId, lang, afterIso, beforeIso));
 }
 
 export async function sendBookingMessageAction(bookingId: string, body: string, lang: string): Promise<Result<MessageView>> {

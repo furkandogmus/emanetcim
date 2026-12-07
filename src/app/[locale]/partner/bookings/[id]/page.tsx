@@ -114,7 +114,7 @@ export default async function PartnerBookingDetailPage({
   const closeAt = lateCloseAt(booking);
   const late = !!closeAt && isLateActionableStatus(booking.status) && now >= booking.checkInTime;
   const holdActive = !!booking.lateHoldUntil && booking.lateHoldUntil > now;
-  const messagingOn = await bookingMessageService.isEnabled(userId).catch(() => false);
+  const messagingOn = await bookingMessageService.isEnabledForBooking(booking).catch(() => false);
 
   return (
     <div className="bg-gray-50 pb-20">

@@ -2,8 +2,8 @@ import { Prisma, type BookingMessageSenderRole } from "@prisma/client";
 import prisma from "@/lib/db";
 import logger from "@/lib/logger";
 import { writeAuditLog } from "@/lib/audit-log";
-import { rateLimit } from "@/lib/rate-limit";
-import { hasShopAccess, listAccessibleShops } from "@/lib/shop-access";
+import { claimOnce, rateLimit } from "@/lib/rate-limit";
+import { listAccessibleShops } from "@/lib/shop-access";
 import {
   BOOKING_MESSAGING_FLAG,
   MESSAGE_EMAIL_DELAY_MS,
@@ -17,6 +17,10 @@ import {
   messagePreview,
   messageWindowClosesAt,
   messageWindowOpen,
+  normalizeMessageBody,
+  MESSAGE_CURSOR_OVERLAP_MS,
+  MESSAGE_USER_RATE_LIMIT,
+  MESSAGE_RETENTION_DAYS,
   type MessageReportReason,
 } from "@/lib/booking-messaging";
 import { isAnonymizedEmail } from "@/lib/anonymized-account";
@@ -90,8 +94,14 @@ export type ThreadView = {
   counterpartName: string | null;
   shopName: string;
   messages: MessageView[];
-  /** Bir sonraki yoklamada `after` olarak gonderilir. */
   serverTime: string;
+  /**
+   * Bir sonraki yoklamada `after` olarak gonderilir: `serverTime - 30 sn`. Ortusen pencere
+   * gec commit edilen mesaji yakalar; istemci mesajlari `id` ile tekillestirir.
+   */
+  nextAfter: string;
+  /** `before` ile daha eski sayfa var mi (yalniz ilk acilis ve `before` okumalarinda anlamli). */
+  hasMore: boolean;
   pollIntervalMs: number;
   maxLength: number;
 };
@@ -119,7 +129,6 @@ async function loadBooking(bookingId: string) {
       status: true,
       checkOutTime: true,
       checkedOutAt: true,
-      updatedAt: true,
       locale: true,
       guest: { select: { name: true } },
       shop: { select: { id: true, ownerId: true, name: true } },
@@ -128,12 +137,48 @@ async function loadBooking(bookingId: string) {
 }
 type BookingRow = NonNullable<Awaited<ReturnType<typeof loadBooking>>>;
 
-/** Misafir once: sahip kendi dukkanina rezervasyon yaptiysa misafir gozuyle gorur. */
-export async function resolveMessageRelation(actor: MessageActor, booking: BookingRow): Promise<MessageRelation | null> {
-  if (actor.role === "ADMIN") return "admin";
+/** Iptal ani `BookingEvent`ten (Booking'de ayri alan yok, `updatedAt` sonradan oteleniyor). */
+async function cancelledAt(b: { id: string; status: string }): Promise<Date | null> {
+  if (b.status !== "CANCELLED") return null;
+  const ev = await prisma.bookingEvent.findFirst({
+    where: { bookingId: b.id, event: "CANCELLED" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return ev?.createdAt ?? null;
+}
+
+async function windowOf(b: BookingRow) {
+  return { ...b, cancelledAt: await cancelledAt(b) };
+}
+
+/**
+ * Gercek katilim once: misafir, sonra sahip/personel, en son yonetici. Kendi rezervasyonu ya
+ * da kendi dukkani olan yonetici katilimci gibi davranir (yazar, yoklama denetime dusmez).
+ * `hasShopAccess` KULLANILMAZ: yoneticiye her dukkanda "admin" iliskisi verir.
+ */
+export async function resolveMessageRelation(
+  actor: MessageActor,
+  booking: { guestId: string | null; shop: { id: string; ownerId: string } },
+): Promise<MessageRelation | null> {
   if (booking.guestId && booking.guestId === actor.id) return "guest";
-  if (await hasShopAccess(actor, booking.shop, "operate")) return "operator";
+  if (booking.shop.ownerId === actor.id) return "operator";
+  const member = await prisma.shopMember.findUnique({
+    where: { shopId_userId: { shopId: booking.shop.id, userId: actor.id } },
+    select: { id: true },
+  });
+  if (member) return "operator";
+  if (actor.role === "ADMIN") return "admin";
   return null;
+}
+
+/**
+ * Bayrak rezervasyon basina, MISAFIR uzerinden degerlendirilir: izin listesi ve kademeli
+ * acilis iki tarafa ayni karari verir (esnafin kendi kovasi misafirinkinden farkli cikabilirdi).
+ * Hesapsiz rezervasyonda kullanicisiz (genel) karar.
+ */
+export async function isMessagingEnabledForBooking(booking: { guestId: string | null }): Promise<boolean> {
+  return featureFlagService.isEnabled(BOOKING_MESSAGING_FLAG, { userId: booking.guestId ?? undefined });
 }
 
 function ownRole(relation: MessageRelation): BookingMessageSenderRole {
@@ -150,10 +195,19 @@ async function blockState(shopId: string, guestId: string) {
   return { guest: rows.some((r) => r.side === "GUEST"), shop: rows.some((r) => r.side === "SHOP") };
 }
 
+/** Is 5 dk'da bir; kilit bir turdan kisa (bir sonraki tur engellenmesin). */
+const DIGEST_LOCK_MS = 4 * 60_000;
+const DIGEST_MESSAGES_MAX = 50;
+
 export class BookingMessageService {
-  /** Bayrak: kullanici basina (kademeli acilis ve izin listesi `FeatureFlag`ten). */
-  async isEnabled(userId?: string): Promise<boolean> {
-    return featureFlagService.isEnabled(BOOKING_MESSAGING_FLAG, { userId });
+  /** Bayrak birine bile acik mi (genel acma/kapama). Rezervasyon karari `isMessagingEnabledForBooking`. */
+  async isEnabledAnywhere(): Promise<boolean> {
+    return featureFlagService.isEnabled(BOOKING_MESSAGING_FLAG, {});
+  }
+
+  /** Sayfa giris noktalari icin: rezervasyonun misafirine gore. */
+  async isEnabledForBooking(booking: { guestId: string | null }): Promise<boolean> {
+    return isMessagingEnabledForBooking(booking);
   }
 
   /** Ortak kapi: rezervasyon + iliski + bayrak. */
@@ -162,7 +216,7 @@ export class BookingMessageService {
     if (!booking) return { ok: false, reason: "not_found" };
     const relation = await resolveMessageRelation(actor, booking);
     if (!relation) return { ok: false, reason: "not_found" };
-    if (relation !== "admin" && !(await this.isEnabled(actor.id))) return { ok: false, reason: "feature_disabled" };
+    if (relation !== "admin" && !(await isMessagingEnabledForBooking(booking))) return { ok: false, reason: "feature_disabled" };
     return { ok: true, booking, relation };
   }
 
@@ -173,13 +227,14 @@ export class BookingMessageService {
   async getThread(
     actor: MessageActor,
     bookingId: string,
-    opts: { lang: string; after?: Date | null; now?: Date },
+    opts: { lang: string; after?: Date | null; before?: Date | null; now?: Date },
   ): Promise<({ ok: true } & ThreadView) | Fail> {
     const now = opts.now ?? new Date();
     const lang = messageLocale(opts.lang);
     const g = await this.gate(actor, bookingId);
     if (!g.ok) return g;
-    const { booking, relation } = g;
+    const { relation } = g;
+    const booking = await windowOf(g.booking);
 
     const closesAt = messageWindowClosesAt(booking, now);
     const base = {
@@ -189,6 +244,7 @@ export class BookingMessageService {
       counterpartName: relation === "guest" ? booking.shop.name : firstName(booking.guest?.name),
       closesAt: closesAt?.toISOString() ?? null,
       serverTime: now.toISOString(),
+      nextAfter: new Date(now.getTime() - MESSAGE_CURSOR_OVERLAP_MS).toISOString(),
       pollIntervalMs: MESSAGE_POLL_INTERVAL_MS,
       maxLength: MESSAGE_MAX_LENGTH,
     };
@@ -201,7 +257,11 @@ export class BookingMessageService {
         action: "booking_message.admin_read",
         entityType: "Booking",
         entityId: bookingId,
-        metadata: { after: opts.after?.toISOString() ?? null, viaImpersonation: !!actor.impersonatedBy },
+        metadata: {
+          after: opts.after?.toISOString() ?? null,
+          before: opts.before?.toISOString() ?? null,
+          viaImpersonation: !!actor.impersonatedBy,
+        },
         ip: actor.ip ?? null,
       });
     }
@@ -216,6 +276,7 @@ export class BookingMessageService {
         blockedByMe: false,
         blockedByOther: false,
         canBlock: false,
+        hasMore: false,
         messages: [],
       };
     }
@@ -235,11 +296,15 @@ export class BookingMessageService {
               : null;
 
     const thread = await prisma.bookingThread.findUnique({ where: { bookingId }, select: { id: true } });
-    const rows = thread
+    const createdAt = {
+      ...(opts.after ? { gte: opts.after } : {}),
+      ...(opts.before ? { lt: opts.before } : {}),
+    };
+    const page = thread
       ? await prisma.bookingMessage.findMany({
-          where: { threadId: thread.id, ...(opts.after ? { createdAt: { gte: opts.after } } : {}) },
-          orderBy: { createdAt: "desc" },
-          take: MESSAGE_PAGE_SIZE,
+          where: { threadId: thread.id, ...(opts.after || opts.before ? { createdAt } : {}) },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: MESSAGE_PAGE_SIZE + 1,
           select: {
             id: true,
             senderRole: true,
@@ -252,10 +317,12 @@ export class BookingMessageService {
           },
         })
       : [];
-    rows.reverse();
+    const hasMore = page.length > MESSAGE_PAGE_SIZE;
+    const rows = page.slice(0, MESSAGE_PAGE_SIZE).reverse();
 
     const mineRole = ownRole(relation);
-    const toTranslate = rows.filter((m) => m.senderRole !== mineRole && !(m.hiddenAt && relation !== "admin"));
+    // Gizli mesaj saglayiciya hic gitmez; yonetici onu orijinal okur.
+    const toTranslate = rows.filter((m) => m.senderRole !== mineRole && !m.hiddenAt);
     const translations = await bookingMessageTranslationService.translationsFor(toTranslate, lang, now).catch((err: unknown) => {
       logger.warn({ err, bookingId }, "booking_message_translation_lookup_failed");
       return new Map<string, { text: string }>();
@@ -281,8 +348,9 @@ export class BookingMessageService {
       };
     });
 
-    if (thread && relation !== "admin" && !actor.impersonatedBy) {
-      await this.markRead(thread.id, actor.id, lang, rows, mineRole, now);
+    // Eski sayfa okumak okundu durumunu degistirmez.
+    if (thread && relation !== "admin" && !actor.impersonatedBy && !opts.before) {
+      await this.markRead(thread.id, actor.id, lang, rows, mineRole);
     }
 
     return {
@@ -294,30 +362,37 @@ export class BookingMessageService {
       blockedByMe,
       blockedByOther,
       canBlock: relation !== "admin" && !actor.impersonatedBy,
+      hasMore,
       messages,
     };
   }
 
-  /** Her yoklamada yazmaz: yalniz karsidan yeni mesaj geldiyse ya da dil degistiyse. */
+  /**
+   * Her yoklamada yazmaz: yalniz karsidan yeni mesaj geldiyse ya da dil degistiyse.
+   * `lastReadAt` = DONEN en yeni mesajin ani, `now` degil: sorgudan sonra commit edilen ama
+   * daha eski `createdAt` tasiyan mesaj okunmus sayilmasin.
+   */
   private async markRead(
     threadId: string,
     userId: string,
     lang: string,
     rows: { senderRole: BookingMessageSenderRole; createdAt: Date }[],
     mineRole: BookingMessageSenderRole,
-    now: Date,
   ): Promise<void> {
     const state = await prisma.bookingThreadParticipant.findUnique({
       where: { threadId_userId: { threadId, userId } },
       select: { lastReadAt: true, locale: true },
     });
-    const newest = rows.filter((m) => m.senderRole !== mineRole).at(-1)?.createdAt;
-    const stale = !state?.lastReadAt || (newest !== undefined && newest > state.lastReadAt) || state.locale !== lang;
-    if (!stale) return;
+    const newestSeen = rows.at(-1)?.createdAt;
+    const newestOther = rows.filter((m) => m.senderRole !== mineRole).at(-1)?.createdAt;
+    const prev = state?.lastReadAt ?? null;
+    const advance = newestOther !== undefined && (!prev || newestOther > prev);
+    if (state && !advance && state.locale === lang) return;
+    const lastReadAt = advance && newestSeen && (!prev || newestSeen > prev) ? newestSeen : prev;
     await prisma.bookingThreadParticipant.upsert({
       where: { threadId_userId: { threadId, userId } },
-      create: { threadId, userId, lastReadAt: now, locale: lang },
-      update: { lastReadAt: now, locale: lang },
+      create: { threadId, userId, lastReadAt, locale: lang },
+      update: { lastReadAt, locale: lang },
     });
   }
 
@@ -327,43 +402,49 @@ export class BookingMessageService {
     rawBody: string,
     opts: { lang: string; now?: Date },
   ): Promise<{ ok: true; message: MessageView } | Fail> {
-    const now = opts.now ?? new Date();
     const lang = messageLocale(opts.lang);
     if (actor.impersonatedBy) return { ok: false, reason: "forbidden" };
-    const body = typeof rawBody === "string" ? rawBody.trim() : "";
+    const body = normalizeMessageBody(rawBody);
     if (!body) return { ok: false, reason: "empty" };
     if ([...body].length > MESSAGE_MAX_LENGTH) return { ok: false, reason: "too_long" };
 
     const g = await this.gate(actor, bookingId);
     if (!g.ok) return g;
-    const { booking, relation } = g;
+    const { relation } = g;
+    const booking = await windowOf(g.booking);
     // v1: yonetici okur ve gizler, konusmaya yazmaz.
     if (relation === "admin") return { ok: false, reason: "forbidden" };
     if (!booking.guestId) return { ok: false, reason: "no_thread" };
-    if (!messageWindowOpen(booking, now)) return { ok: false, reason: "read_only" };
+    if (!messageWindowOpen(booking, opts.now ?? new Date())) return { ok: false, reason: "read_only" };
     const blocks = await blockState(booking.shop.id, booking.guestId);
     if (blocks.guest || blocks.shop) return { ok: false, reason: "blocked" };
     if (!(await rateLimit(`booking_msg:${actor.id}:${bookingId}`, MESSAGE_RATE_LIMIT.max, MESSAGE_RATE_LIMIT.windowMs))) {
       return { ok: false, reason: "rate_limited" };
     }
+    if (!(await rateLimit(`booking_msg_user:${actor.id}`, MESSAGE_USER_RATE_LIMIT.max, MESSAGE_USER_RATE_LIMIT.windowMs))) {
+      return { ok: false, reason: "rate_limited" };
+    }
 
     const senderRole = ownRole(relation);
+    // `createdAt` saati kontrollerden sonra, insert'in hemen oncesinde alinir (testte `opts.now`):
+    // yoklama imleciyle commit arasindaki aralik kisa kalsin. Kalan aralik imlec ortusmesiyle kapanir.
     const message = await prisma.$transaction(async (tx) => {
+      const at = opts.now ?? new Date();
       const thread = await tx.bookingThread.upsert({
         where: { bookingId },
-        create: { bookingId, lastMessageAt: now },
-        update: { lastMessageAt: now },
+        create: { bookingId, lastMessageAt: at },
+        update: { lastMessageAt: at },
         select: { id: true },
       });
       const created = await tx.bookingMessage.create({
-        data: { threadId: thread.id, senderId: actor.id, senderRole, body, sourceLang: lang, createdAt: now },
+        data: { threadId: thread.id, senderId: actor.id, senderRole, body, sourceLang: lang, createdAt: at },
         select: { id: true, createdAt: true, sourceLang: true },
       });
       // Gonderen kendi mesajini okumus sayilir; dili bildirimlerde kullanilir.
       await tx.bookingThreadParticipant.upsert({
         where: { threadId_userId: { threadId: thread.id, userId: actor.id } },
-        create: { threadId: thread.id, userId: actor.id, lastReadAt: now, locale: lang },
-        update: { lastReadAt: now, locale: lang },
+        create: { threadId: thread.id, userId: actor.id, lastReadAt: at, locale: lang },
+        update: { lastReadAt: at, locale: lang },
       });
       return created;
     });
@@ -416,7 +497,7 @@ export class BookingMessageService {
     if (!msg || msg.hiddenAt) return;
     const booking = msg.thread.booking;
     if (!booking.guestId) return;
-    if (!(await this.isEnabled(booking.guestId))) return;
+    if (!(await isMessagingEnabledForBooking(booking))) return;
     const blocks = await blockState(booking.shop.id, booking.guestId);
     if (blocks.guest || blocks.shop) return;
 
@@ -482,6 +563,10 @@ export class BookingMessageService {
         data: { messageId, userId: actor.id, reason: input.reason as MessageReportReason, note },
       });
       await tx.bookingMessage.update({ where: { id: messageId }, data: { openReportCount: { increment: 1 } } });
+    }).catch((err: unknown) => {
+      // Es zamanli ikinci bildirim benzersiz anahtara takilir: zaten bildirilmis, basari.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return;
+      throw err;
     });
     return { ok: true };
   }
@@ -532,7 +617,7 @@ export class BookingMessageService {
     opts: { bookingIds?: string[]; now?: Date } = {},
   ): Promise<Record<string, number>> {
     if (opts.bookingIds && opts.bookingIds.length === 0) return {};
-    if (!(await this.isEnabled(actor.id))) return {};
+    if (!(await this.isEnabledAnywhere())) return {};
     const now = opts.now ?? new Date();
     // Pencere kapanali cok olmus konusmalar taranmaz.
     const since = new Date(now.getTime() - 60 * 86_400_000);
@@ -547,8 +632,8 @@ export class BookingMessageService {
     const otherRole = side === "guest" ? Prisma.sql`m."senderRole" <> 'GUEST'` : Prisma.sql`m."senderRole" <> 'PARTNER'`;
     const onlyIds =
       opts.bookingIds && opts.bookingIds.length > 0 ? Prisma.sql`AND t."bookingId" IN (${Prisma.join(opts.bookingIds)})` : Prisma.empty;
-    const rows = await prisma.$queryRaw<{ bookingId: string; unread: number }[]>`
-      SELECT t."bookingId" AS "bookingId", COUNT(m.id)::int AS unread
+    const rows = await prisma.$queryRaw<{ bookingId: string; guestId: string | null; unread: number }[]>`
+      SELECT t."bookingId" AS "bookingId", b."guestId" AS "guestId", COUNT(m.id)::int AS unread
       FROM "BookingThread" t
       JOIN "Booking" b ON b.id = t."bookingId"
       JOIN "BookingMessage" m ON m."threadId" = t.id
@@ -560,22 +645,32 @@ export class BookingMessageService {
         AND ${otherRole}
         AND (m."senderId" IS NULL OR m."senderId" <> ${actor.id})
         AND (p."lastReadAt" IS NULL OR m."createdAt" > p."lastReadAt")
-      GROUP BY t."bookingId"`;
+      GROUP BY t."bookingId", b."guestId"`;
     const out: Record<string, number> = {};
-    for (const r of rows) if (r.unread > 0) out[r.bookingId] = Number(r.unread);
+    const flagByGuest = new Map<string | null, boolean>();
+    for (const r of rows) {
+      if (!(r.unread > 0)) continue;
+      if (!flagByGuest.has(r.guestId)) flagByGuest.set(r.guestId, await isMessagingEnabledForBooking(r));
+      if (flagByGuest.get(r.guestId)) out[r.bookingId] = Number(r.unread);
+    }
     return out;
   }
 
   /**
    * E-posta ozeti (kayitli is `booking-message-digest`, 5 dk'da bir). Alicinin okumadigi
-   * ve 15 dk'dan eski mesajlari icin konusma basina TEK e-posta; sonraki e-posta ancak
-   * ondan sonra gelen mesajlar icin. Bayrak kapaliysa hicbir sey gonderilmez.
+   * ve 15 dk'dan eski mesajlari icin konusma basina TEK e-posta. `lastEmailedAt` e-postaya
+   * giren en yeni mesajin ani olur (`now` degil): sonradan gelen mesaj bir sonraki turda gider.
+   * Bayrak konusma basina misafir uzerinden; ust uste binen iki tur kilitle engellenir.
    */
   async runEmailDigest(now = new Date()): Promise<{ skipped: boolean; threads: number; emails: number }> {
-    if (!(await this.isEnabled())) return { skipped: true, threads: 0, emails: 0 };
+    if (!(await this.isEnabledAnywhere())) return { skipped: true, threads: 0, emails: 0 };
+    if (!(await claimOnce("booking_message_digest:run", DIGEST_LOCK_MS))) {
+      return { skipped: true, threads: 0, emails: 0 };
+    }
     const cutoff = new Date(now.getTime() - MESSAGE_EMAIL_DELAY_MS);
     const threads = await prisma.bookingThread.findMany({
       where: { lastMessageAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } },
+      orderBy: { lastMessageAt: "asc" },
       select: {
         id: true,
         booking: {
@@ -596,6 +691,7 @@ export class BookingMessageService {
     for (const t of threads) {
       const booking = t.booking;
       if (!booking.guestId) continue;
+      if (!(await isMessagingEnabledForBooking(booking))) continue;
       const blocks = await blockState(booking.shop.id, booking.guestId);
       if (blocks.guest || blocks.shop) continue;
       const team = await this.shopTeamIds(booking.shop.id, booking.shop.ownerId);
@@ -606,6 +702,7 @@ export class BookingMessageService {
       for (const r of recipients) {
         const state = t.participants.find((p) => p.userId === r.userId);
         const since = [state?.lastReadAt, state?.lastEmailedAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
+        // En eskiler once ve sinirli: sayi ve "en yeni" bu dilimden.
         const unread = await prisma.bookingMessage.findMany({
           where: {
             threadId: t.id,
@@ -613,16 +710,17 @@ export class BookingMessageService {
             senderRole: r.side === "guest" ? { not: "GUEST" } : { not: "PARTNER" },
             createdAt: { lte: cutoff, ...(since ? { gt: since } : {}) },
           },
-          orderBy: { createdAt: "desc" },
-          select: { id: true, body: true, sourceLang: true, sourceLangDetected: true },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: DIGEST_MESSAGES_MAX,
+          select: { id: true, body: true, sourceLang: true, sourceLangDetected: true, createdAt: true },
         });
         if (unread.length === 0) continue;
+        const latest = unread[unread.length - 1];
         const user = await prisma.user.findUnique({ where: { id: r.userId }, select: { email: true } });
         const email = user?.email?.trim();
-        // Okunmamis var ama adres yok: yine isaretlenir, her taramada yeniden sorgulanmasin.
+        // Adres yoksa da isaretlenir (her turda yeniden sorgulanmasin); yine yalniz bu dilime kadar.
         if (email && !isAnonymizedEmail(email)) {
           const locale = messageLocale(state?.locale ?? (r.side === "guest" ? booking.locale : null));
-          const latest = unread[0];
           const tr = await bookingMessageTranslationService
             .translationsFor([latest], locale, now)
             .catch(() => new Map<string, { text: string }>());
@@ -647,16 +745,23 @@ export class BookingMessageService {
         }
         await prisma.bookingThreadParticipant.upsert({
           where: { threadId_userId: { threadId: t.id, userId: r.userId } },
-          create: { threadId: t.id, userId: r.userId, lastEmailedAt: now },
-          update: { lastEmailedAt: now },
+          create: { threadId: t.id, userId: r.userId, lastEmailedAt: latest.createdAt },
+          update: { lastEmailedAt: latest.createdAt },
         });
       }
     }
     return { skipped: false, threads: threads.length, emails };
   }
 
-  /** Yonetici moderasyon kuyrugu: bildirilenler (cozulmemis) ya da gizlenenler. */
-  async listForAdmin(filter: "reported" | "hidden", take = 50): Promise<AdminMessageRow[]> {
+  /**
+   * Yonetici moderasyon kuyrugu: bildirilenler (cozulmemis) ya da gizlenenler. Tam metin
+   * dondurdugu icin her goruntuleme tek denetim kaydi yazar (gosterilen mesaj kimlikleriyle).
+   */
+  async listForAdmin(
+    admin: { id: string; ip?: string | null },
+    filter: "reported" | "hidden",
+    take = 50,
+  ): Promise<AdminMessageRow[]> {
     const rows = await prisma.bookingMessage.findMany({
       where: filter === "reported" ? { openReportCount: { gt: 0 } } : { hiddenAt: { not: null } },
       orderBy: filter === "reported" ? [{ openReportCount: "desc" }, { createdAt: "desc" }] : { hiddenAt: "desc" },
@@ -673,6 +778,15 @@ export class BookingMessageService {
         thread: { select: { bookingId: true, booking: { select: { shop: { select: { name: true } } } } } },
         reports: { where: { resolvedAt: null }, orderBy: { createdAt: "desc" }, select: { reason: true, note: true, createdAt: true } },
       },
+    });
+    writeAuditLog({
+      actorUserId: admin.id,
+      actorRole: "ADMIN",
+      action: "booking_message.admin_queue_read",
+      entityType: "BookingMessage",
+      entityId: null,
+      metadata: { filter, messageIds: rows.map((m) => m.id) },
+      ip: admin.ip ?? null,
     });
     return rows.map((m) => ({
       id: m.id,
@@ -732,3 +846,26 @@ export class BookingMessageService {
 }
 
 export const bookingMessageService = new BookingMessageService();
+
+/**
+ * Saklama (kayitli is `booking-message-retention`): yazma penceresi kapandiktan
+ * `MESSAGE_RETENTION_DAYS` sonra konusma tumden silinir (mesaj, ceviri, katilimci, sikayet
+ * cascade). On eleme `lastMessageAt`le: mesaj ancak pencere acikken yazilir, yani
+ * `lastMessageAt <= kapanis`; kapanisi saklama suresinden eski konusmanin son mesaji da eski.
+ */
+export async function purgeExpiredBookingThreads(now = new Date(), batch = 500): Promise<{ scanned: number; deleted: number }> {
+  const horizon = new Date(now.getTime() - MESSAGE_RETENTION_DAYS * 86_400_000);
+  const threads = await prisma.bookingThread.findMany({
+    where: { lastMessageAt: { lt: horizon } },
+    orderBy: { lastMessageAt: "asc" },
+    take: batch,
+    select: { id: true, booking: { select: { id: true, status: true, checkOutTime: true, checkedOutAt: true } } },
+  });
+  const ids: string[] = [];
+  for (const t of threads) {
+    const closesAt = messageWindowClosesAt({ ...t.booking, cancelledAt: await cancelledAt(t.booking) }, now);
+    if (closesAt && closesAt < horizon) ids.push(t.id);
+  }
+  if (ids.length > 0) await prisma.bookingThread.deleteMany({ where: { id: { in: ids } } });
+  return { scanned: threads.length, deleted: ids.length };
+}

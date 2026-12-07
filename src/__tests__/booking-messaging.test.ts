@@ -11,11 +11,12 @@ const m = vi.hoisted(() => ({
     getThread: vi.fn(),
     send: vi.fn(),
     unreadCounts: vi.fn(),
-    isEnabled: vi.fn(async () => true),
+    isEnabledAnywhere: vi.fn(async () => true),
   },
   findMany: vi.fn(async () => [] as unknown[]),
   createMany: vi.fn(async () => ({ count: 0 })),
   updateMany: vi.fn(async () => ({ count: 0 })),
+  aggregate: vi.fn(async () => ({ _sum: { chars: 0 } })),
   logError: vi.fn(),
 }));
 
@@ -27,7 +28,7 @@ vi.mock("@/lib/mobile-auth", async (orig) => ({
 vi.mock("@/services/BookingMessageService", () => ({ bookingMessageService: m.svc }));
 vi.mock("@/lib/db", () => ({
   default: {
-    bookingMessageTranslation: { findMany: m.findMany, createMany: m.createMany },
+    bookingMessageTranslation: { findMany: m.findMany, createMany: m.createMany, aggregate: m.aggregate },
     bookingMessage: { updateMany: m.updateMany },
   },
 }));
@@ -36,7 +37,7 @@ vi.mock("@/lib/logger", () => ({ default: { error: m.logError, warn: vi.fn(), in
 import { GoogleTranslationProvider, GOOGLE_TRANSLATE_URL } from "@/lib/translation/google";
 import { TranslationAccessDeniedError, __setTranslationProviderForTests } from "@/lib/translation";
 import { BookingMessageTranslationService, __resetTranslationPause } from "@/services/BookingMessageTranslationService";
-import { messageWindowClosesAt, messageWindowOpen, sameLanguage, messagePreview } from "@/lib/booking-messaging";
+import { messageWindowClosesAt, messageWindowOpen, sameLanguage, messagePreview, normalizeMessageBody } from "@/lib/booking-messaging";
 import { toMobileBookingThread, toMobileMessageUnread } from "@/lib/mobile-dto";
 import * as threadRoute from "@/app/api/mobile/bookings/[id]/messages/route";
 import * as unreadRoute from "@/app/api/mobile/messages/unread/route";
@@ -50,6 +51,8 @@ beforeEach(() => {
   __setTranslationProviderForTests(null);
   m.user = { id: "u1", role: "GUEST" };
   m.findMany.mockResolvedValue([]);
+  m.aggregate.mockResolvedValue({ _sum: { chars: 0 } });
+  delete process.env.TRANSLATE_MONTHLY_CHAR_BUDGET;
 });
 
 describe("Google Translate v2 adaptoru", () => {
@@ -133,15 +136,47 @@ describe("ceviri servisi", () => {
   });
 });
 
+describe("aylik ceviri butcesi", () => {
+  const msg = { id: "m1", body: "merhaba dunya", sourceLang: "tr", sourceLangDetected: false };
+
+  it("ay toplami + istek butceyi asarsa saglayici cagrilmaz; ayda bir kez loglanir", async () => {
+    process.env.TRANSLATE_MONTHLY_CHAR_BUDGET = "100";
+    m.aggregate.mockResolvedValue({ _sum: { chars: 95 } });
+    const translate = vi.fn();
+    __setTranslationProviderForTests({ id: "google", enabled: true, translate });
+    const svc = new BookingMessageTranslationService();
+    expect((await svc.translationsFor([msg], "en")).size).toBe(0);
+    expect((await svc.translationsFor([{ ...msg, id: "m2" }], "en")).size).toBe(0);
+    expect(translate).not.toHaveBeenCalled();
+    expect(m.logError).toHaveBeenCalledTimes(1);
+    expect(String(m.logError.mock.calls[0][1])).toContain("budget_exhausted");
+  });
+
+  it("butce altinda cevrilir; varsayilan 400.000 ve yonetici ozetinde gorunur", async () => {
+    const translate = vi.fn(async (texts: string[]) => texts.map((t) => ({ text: `en:${t}`, detectedLang: "tr" })));
+    __setTranslationProviderForTests({ id: "google", enabled: true, translate });
+    const svc = new BookingMessageTranslationService();
+    expect((await svc.translationsFor([msg], "en")).get("m1")?.text).toBe("en:merhaba dunya");
+    expect((await svc.monthlyUsage()).budget).toBe(400_000);
+  });
+});
+
 describe("yazma penceresi", () => {
-  const base = { checkOutTime: new Date("2026-12-01T10:00:00Z"), checkedOutAt: null, updatedAt: new Date("2026-11-20T10:00:00Z") };
-  it("teslim: teslim anindan 14 gun; suren rezervasyon acik; iptal: updatedAt + 14 gun", () => {
+  const base = { checkOutTime: new Date("2026-12-01T10:00:00Z"), checkedOutAt: null, cancelledAt: null };
+  it("teslim: teslim anindan 14 gun; suren rezervasyon acik; iptal: iptal olayi + 14 gun (yoksa rezerve bitis)", () => {
     const out = { ...base, status: "CHECKED_OUT", checkedOutAt: new Date("2026-12-02T10:00:00Z") };
     expect(messageWindowClosesAt(out)?.toISOString()).toBe("2026-12-16T10:00:00.000Z");
     expect(messageWindowOpen(out, new Date("2026-12-16T09:59:00Z"))).toBe(true);
     expect(messageWindowOpen(out, new Date("2026-12-16T10:00:00Z"))).toBe(false);
     expect(messageWindowClosesAt({ ...base, status: "CHECKED_IN" }, new Date("2026-12-10T00:00:00Z"))).toBeNull();
-    expect(messageWindowClosesAt({ ...base, status: "CANCELLED" })?.toISOString()).toBe("2026-12-04T10:00:00.000Z");
+    const cancelled = { ...base, status: "CANCELLED", cancelledAt: new Date("2026-11-20T10:00:00Z") };
+    expect(messageWindowClosesAt(cancelled)?.toISOString()).toBe("2026-12-04T10:00:00.000Z");
+    expect(messageWindowClosesAt({ ...base, status: "CANCELLED" })?.toISOString()).toBe("2026-12-15T10:00:00.000Z");
+  });
+  it("yalniz gorunmez karakterden olusan govde bos sayilir", () => {
+    expect(normalizeMessageBody(" \u200B\u200D\uFEFF\u2060 ")).toBe("");
+    expect(normalizeMessageBody("  merhaba\u200B ")).toBe("merhaba\u200B");
+    expect(normalizeMessageBody(42)).toBe("");
   });
   it("onizleme tek satir ve kirpik", () => {
     expect(messagePreview("a\n\n b", 10)).toBe("a b");
@@ -164,6 +199,8 @@ describe("mobil DTO ve uclar", () => {
     counterpartName: "Dukkan",
     shopName: "Dukkan",
     serverTime: "2026-12-07T10:00:00.000Z",
+    nextAfter: "2026-12-07T09:59:30.000Z",
+    hasMore: false,
     pollIntervalMs: 5000,
     maxLength: 2000,
     messages: [
@@ -174,7 +211,7 @@ describe("mobil DTO ve uclar", () => {
   it("thread govdesi: anahtar listesi sabit, 'ok' sizmaz, mesajda openReportCount yalniz yoneticide", () => {
     const dto = toMobileBookingThread(thread as never);
     expect(Object.keys(dto).sort()).toEqual(
-      ["blockedByMe", "blockedByOther", "bookingId", "canBlock", "canSend", "closesAt", "counterpartName", "guestAccount", "maxLength", "messages", "pollIntervalMs", "readOnlyReason", "relation", "serverTime", "shopName"].sort(),
+      ["blockedByMe", "blockedByOther", "bookingId", "canBlock", "canSend", "closesAt", "counterpartName", "guestAccount", "hasMore", "maxLength", "messages", "nextAfter", "pollIntervalMs", "readOnlyReason", "relation", "serverTime", "shopName"].sort(),
     );
     expect(Object.keys(dto.messages[0]).sort()).toEqual(
       ["canReport", "createdAt", "hidden", "id", "mine", "original", "senderRole", "sourceLang", "text", "translated"].sort(),
@@ -197,6 +234,10 @@ describe("mobil DTO ve uclar", () => {
     expect(await off.json()).toEqual({ error: "feature_disabled" });
     const bad = (await threadRoute.GET(req("/api/mobile/bookings/x/messages?after=nope"), ctx))!;
     expect(bad.status).toBe(400);
+    expect(((await threadRoute.GET(req("/api/mobile/bookings/x/messages?before=nope"), ctx))!).status).toBe(400);
+    m.svc.getThread.mockResolvedValue(thread);
+    await threadRoute.GET(req("/api/mobile/bookings/x/messages?before=2026-12-07T09:00:00.000Z"), ctx);
+    expect(m.svc.getThread.mock.lastCall?.[2].before?.toISOString()).toBe("2026-12-07T09:00:00.000Z");
   });
 
   it("POST: 201; rate_limited 429; read_only 409; taklit oturumunda 403", async () => {
@@ -215,7 +256,7 @@ describe("mobil DTO ve uclar", () => {
   });
 
   it("okunmamis: bayrak kapaliysa 404 feature_disabled", async () => {
-    m.svc.isEnabled.mockResolvedValueOnce(false);
+    m.svc.isEnabledAnywhere.mockResolvedValueOnce(false);
     const r = (await unreadRoute.GET(req("/api/mobile/messages/unread?side=guest")))!;
     expect(r.status).toBe(404);
     m.svc.unreadCounts.mockResolvedValue({ b1: 1 });

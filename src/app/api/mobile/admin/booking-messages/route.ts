@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireMobileUser, requireRole } from "@/lib/mobile-auth";
+import { clientIpFromRequest } from "@/lib/client-ip";
 import { toMobileAdminBookingMessages } from "@/lib/mobile-dto";
 import { bookingMessageService } from "@/services/BookingMessageService";
 import { bookingMessageTranslationService } from "@/services/BookingMessageTranslationService";
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (forbid) return forbid;
   const filter = req.nextUrl.searchParams.get("filter") === "hidden" ? "hidden" : "reported";
   const [rows, openReports, usage] = await Promise.all([
-    bookingMessageService.listForAdmin(filter),
+    bookingMessageService.listForAdmin({ id: auth.user.id, ip: clientIpFromRequest(req) }, filter),
     bookingMessageService.openReportTotal(),
     bookingMessageTranslationService.monthlyUsage(),
   ]);
