@@ -1,18 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import prisma from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireMobileUser } from "@/lib/mobile-auth";
-import { checkoutLineItems, computeAuthoritativeCheckoutTotals } from "@/lib/booking-server-price";
-import { getPricingRules } from "@/lib/platform-settings";
-import { moneyToNumber } from "@/lib/money";
-import { snapStayToShopHours } from "@/lib/stay-days";
-import { loadScheduleParts } from "@/services/ShopScheduleService";
-import { toDatetimeLocalValueInTimeZone } from "@/lib/datetime-local";
-import { isShopBookableBy } from "@/lib/public-shop-filter";
+import { checkoutLineItems } from "@/lib/booking-server-price";
 import { toMobileCheckoutDiscount } from "@/lib/mobile-dto";
-import { checkoutDiscountService } from "@/services/CheckoutDiscountService";
+import { quoteCheckout, type CheckoutQuoteRejection } from "@/services/booking/checkout-quote";
 
 /**
  * Odeme ekrani fiyat ONIZLEMESI (2026-11-18).
@@ -36,6 +29,13 @@ const schema = z.object({
   affiliateCode: z.string().trim().min(1).max(40).optional(),
 });
 
+const QUOTE_REJECTION: Record<CheckoutQuoteRejection, [number, string]> = {
+  NO_BAGS: [400, "no_bags"],
+  INVALID_INPUT: [400, "invalid_data"],
+  SHOP_NOT_FOUND: [404, "shop_not_found"],
+  SHOP_CLOSED_AT_TIME: [409, "shop_closed_at_time"],
+};
+
 export async function POST(req: NextRequest) {
   const auth = await requireMobileUser(req);
   if ("error" in auth) return auth.error;
@@ -48,70 +48,37 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_data" }, { status: 400 });
   const d = parsed.data;
-  if (d.bagCountS + d.bagCountM + d.bagCountXl === 0) {
-    return NextResponse.json({ error: "no_bags" }, { status: 400 });
-  }
 
-  const shop = await prisma.shop.findUnique({
-    where: { id: d.shopId },
-    select: {
-      id: true,
-      pricePerDay: true,
-      isActive: true,
-      isTest: true,
-      isPrelaunch: true,
-      open247: true,
-      openingTime: true,
-      closingTime: true,
-      timezone: true,
-    },
-  });
-  // Pasif, prelaunch ve (kum havuzu hesabi disinda) test dukkani: 404. Kural `public-shop-filter.ts`te.
-  if (!shop || !isShopBookableBy(shop, auth.user)) {
-    return NextResponse.json({ error: "shop_not_found" }, { status: 404 });
-  }
-
-  // `intent` ile ayni oturtma: onizlenen saat ve tutar, olusacak rezervasyonunki.
-  const requestedIn = new Date(d.checkInTime);
-  const schedule = (await loadScheduleParts([shop.id], toDatetimeLocalValueInTimeZone(requestedIn).slice(0, 10))).get(shop.id);
-  const snapped = snapStayToShopHours(
-    { open247: shop.open247, openingTime: shop.openingTime, closingTime: shop.closingTime, timeZone: shop.timezone, ...schedule },
-    requestedIn,
-    new Date(d.checkOutTime),
-  );
-  if (!snapped) return NextResponse.json({ error: "shop_closed_at_time" }, { status: 409 });
-
-  const rules = await getPricingRules();
-  const totals = computeAuthoritativeCheckoutTotals(
-    moneyToNumber(shop.pricePerDay),
-    d.bagCountS,
-    d.bagCountM,
-    d.bagCountXl,
-    snapped.checkIn,
-    snapped.checkOut,
-    rules,
-  );
-  const subtotal = totals.subtotalBeforeCoupon;
-
-  // Kural (tek indirim, buyuk olan) `CheckoutDiscountService`te; `intent` ayni servisi cagirir.
-  const q = await checkoutDiscountService.preview({
-    subtotal,
+  // Govde `quoteCheckout`ta: web onizlemesi ve rezervasyon ayni oturtma ve fiyattan gecer.
+  const q = await quoteCheckout({
+    shopId: d.shopId,
+    checkInTime: new Date(d.checkInTime),
+    checkOutTime: new Date(d.checkOutTime),
+    bagCountS: d.bagCountS,
+    bagCountM: d.bagCountM,
+    bagCountXl: d.bagCountXl,
     code: d.code,
     affiliateCode: d.affiliateCode,
-    guest: { userId: auth.user.id },
+    guestId: auth.user.id,
+    viewer: auth.user,
     // `intent` ile ayni kanal: onizlenen tutar uygulama fiyatidir.
     channel: "app",
   });
+  if (!q.ok) {
+    const [status, error] = QUOTE_REJECTION[q.code];
+    return NextResponse.json({ error }, { status });
+  }
+  const { stay, subtotal } = q;
 
   // Odeme ekrani fiyati KENDISI hesaplamaz: satirlar, gun ve sigorta buradan.
   return NextResponse.json({
-    days: totals.stayDays,
-    lines: checkoutLineItems(totals, rules),
-    insuranceFee: totals.insuranceFee,
+    days: stay.totals.stayDays,
+    lines: checkoutLineItems(stay.totals, stay.rules),
+    insuranceFee: stay.totals.insuranceFee,
     subtotal,
-    ...toMobileCheckoutDiscount(q),
-    checkInTime: snapped.checkIn.toISOString(),
-    checkOutTime: snapped.checkOut.toISOString(),
-    hoursNotice: snapped.drop || snapped.pickup ? { drop: snapped.drop ?? null, pickup: snapped.pickup ?? null } : null,
+    ...toMobileCheckoutDiscount(q.discount),
+    checkInTime: stay.checkIn.toISOString(),
+    checkOutTime: stay.checkOut.toISOString(),
+    hoursNotice: stay.drop || stay.pickup ? { drop: stay.drop ?? null, pickup: stay.pickup ?? null } : null,
   });
 }

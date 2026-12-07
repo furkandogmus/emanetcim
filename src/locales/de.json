@@ -770,7 +770,12 @@
     "stayDayClosed": "Am {date} ist der Shop geschlossen; bitte einen anderen Tag wählen.",
     "shopClosedOn": "Geschlossen: {range}",
     "searchSubmit": "Suchen",
-    "checkoutAffiliateLine": "Empfehlungsrabatt ({pct} %)"
+    "checkoutAffiliateLine": "Empfehlungsrabatt ({pct} %)",
+    "checkoutCouponLine": "Gutscheinrabatt ({code})",
+    "checkoutCouponApplied": "Rabattcode angewendet.",
+    "checkoutCouponInvalid": "Dieser Rabattcode ist ungültig; der Gesamtbetrag ist ohne Rabatt.",
+    "checkoutCouponMinPrice": "Dieser Code gilt ab einem Buchungswert von {amount}.",
+    "checkoutCouponNotCombinable": "Der Code ist gültig, aber ein höherer Empfehlungsrabatt gilt; Rabatte sind nicht kombinierbar."
   },
   "Admin": {
     "dashboardTitle": "BagajPark Verwaltungszentrale",
@@ -1919,7 +1924,8 @@
     "accountDeletionGuest": "Sie können Ihr Konto direkt auf dieser Seite schließen.",
     "coordinatesRequired": "Der Standort-Pin eines aktiven Geschäfts kann nicht entfernt werden; Sie können ihn verschieben.",
     "disputeWindowClosed": "Schäden oder Verluste können innerhalb von 14 Tagen nach der Abholung gemeldet werden. Diese Frist ist abgelaufen; bitte kontaktiere uns.",
-    "checkInCapacityFull": "Der Laden ist voll ausgelastet; das Gepäck wurde nicht angenommen."
+    "checkInCapacityFull": "Der Laden ist voll ausgelastet; das Gepäck wurde nicht angenommen.",
+    "couponNoLongerValid": "Dieser Gutschein ist nicht mehr gültig (aufgebraucht oder abgelaufen). Prüfe den neuen Gesamtbetrag und bestätige erneut."
   },
   "Emails": {
     "verificationSubject": "Bestätigen Sie Ihre E-Mail",

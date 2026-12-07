@@ -257,7 +257,8 @@
       "too_many_requests": "Çok fazla istek. Biraz sonra tekrar dene.",
       "shop_closed_at_time": "Dükkan seçtiğin saatte kapalı. Başka bir saat ya da nokta seç.",
       "price_changed": "Tutar değişti. Güncel tutarı kontrol edip yeniden onayla.",
-      "network_maybe": "Bağlantı koptu; rezervasyonun oluşmuş olabilir. Tekrar onaylarsan ikinci bir rezervasyon açılmaz."
+      "network_maybe": "Bağlantı koptu; rezervasyonun oluşmuş olabilir. Tekrar onaylarsan ikinci bir rezervasyon açılmaz.",
+      "coupon_unavailable": "Kupon artık geçerli değil (kotası doldu ya da süresi bitti). Güncel toplamı kontrol edip tekrar onaylayın."
     },
     "code": {
       "prompt": "İndirim ya da davet kodun var mı?",

@@ -61,6 +61,25 @@ test.describe('UC: Misafir — Checkout fiyat ve çanta (anonim)', () => {
   });
 
   /** Gun bazli kalis: hizli secim "3 gun" -> fiyat gun sayisiyla carpilir. */
+  /*
+    Kupon indirimi sunucu onizlemesinden gelir (2026-12-08); eskiden web
+    checkout kuponu hic gostermiyordu. Seed kuponu WELCOME10: %10, alt limit 50.
+  */
+  test('Kupon satırı ve indirimli toplam sunucudan; geçersiz kod açıkça söylenir', async ({ page }) => {
+    await page.goto('/tr/search');
+    await openCheckoutFromSearchList(page);
+    await waitForCheckoutDatesReady(page);
+
+    await page.locator('#checkout-coupon').fill('YOKBOYLE1');
+    await expect(page.getByTestId('checkout-coupon-status')).toHaveText(/geçerli değil/);
+
+    await page.locator('#checkout-coupon').fill('WELCOME10');
+    await expect(page.getByTestId('checkout-coupon-status')).toHaveText(/uygulandı/);
+    await page.getByTestId('checkout-footer-primary').click();
+    await expect(page.getByTestId('checkout-coupon-line')).toContainText('WELCOME10');
+    await expect(page.getByTestId('checkout-total-amount')).toHaveText(/₺72(,00)?/);
+  });
+
   test('Çok günlük konaklama: 3 gün 1×M (80×3)', async ({ page }) => {
     await page.goto('/tr/search');
     await openCheckoutFromSearchList(page);
