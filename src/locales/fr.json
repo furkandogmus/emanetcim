@@ -770,7 +770,12 @@
     "stayDayClosed": "Le point est fermé le {date} ; choisissez un autre jour.",
     "shopClosedOn": "Fermé : {range}",
     "searchSubmit": "Rechercher",
-    "checkoutAffiliateLine": "Remise de parrainage ({pct} %)"
+    "checkoutAffiliateLine": "Remise de parrainage ({pct} %)",
+    "checkoutCouponLine": "Réduction du code ({code})",
+    "checkoutCouponApplied": "Code promo appliqué.",
+    "checkoutCouponInvalid": "Ce code promo n’est pas valable ; le total est sans réduction.",
+    "checkoutCouponMinPrice": "Ce code s’applique aux réservations d’au moins {amount}.",
+    "checkoutCouponNotCombinable": "Le code est valable, mais une réduction de parrainage plus élevée s’applique ; les réductions ne se cumulent pas."
   },
   "Admin": {
     "dashboardTitle": "Centre d'administration BagajPark",
@@ -1919,7 +1924,8 @@
     "accountDeletionGuest": "Vous pouvez fermer votre compte directement sur cette page.",
     "coordinatesRequired": "Le repère d'une boutique en ligne ne peut pas être supprimé ; vous pouvez le déplacer.",
     "disputeWindowClosed": "Les dommages ou pertes peuvent être signalés dans les 14 jours suivant le retrait du bagage. Ce délai est dépassé ; contactez-nous pour obtenir de l’aide.",
-    "checkInCapacityFull": "La boutique est pleine ; les bagages n’ont pas été enregistrés."
+    "checkInCapacityFull": "La boutique est pleine ; les bagages n’ont pas été enregistrés.",
+    "couponNoLongerValid": "Ce code promo n’est plus valable (épuisé ou expiré). Vérifiez le nouveau total et confirmez à nouveau."
   },
   "Emails": {
     "verificationSubject": "Vérifiez votre e-mail",

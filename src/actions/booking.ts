@@ -141,6 +141,16 @@ export async function createBookingAction(data: CreateBookingInput) {
         ? CHECKOUT_REJECTION_TO_KEY[code as keyof typeof CHECKOUT_REJECTION_TO_KEY]
         : BOOKING_REJECTION_TO_KEY[code as BookingRejectionCode],
       ...(code === "LOGIN_REQUIRED" ? { code: "login_required" as const } : {}),
+      /*
+        Tutar degisti: ekran onizlemeyi yeniler. Kupon dustuyse genel "tutar
+        degisti" yerine acik kupon metni (sessiz tam fiyat olmasin).
+      */
+      ...(code === "PRICE_CHANGED"
+        ? {
+            code: "price_changed" as const,
+            ...(result.reason === "coupon_unavailable" ? { error: "Errors.couponNoLongerValid" } : {}),
+          }
+        : {}),
     };
   }
 

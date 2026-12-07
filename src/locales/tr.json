@@ -770,7 +770,12 @@
     "stayDayClosed": "{date} günü dükkan kapalı; başka bir gün seçin.",
     "shopClosedOn": "İzinli: {range}",
     "searchSubmit": "Ara",
-    "checkoutAffiliateLine": "Referans indirimi (%{pct})"
+    "checkoutAffiliateLine": "Referans indirimi (%{pct})",
+    "checkoutCouponLine": "Kupon indirimi ({code})",
+    "checkoutCouponApplied": "İndirim kodu uygulandı.",
+    "checkoutCouponInvalid": "Bu indirim kodu geçerli değil; toplam indirimsiz.",
+    "checkoutCouponMinPrice": "Bu kod en az {amount} tutarındaki rezervasyonlarda geçerli.",
+    "checkoutCouponNotCombinable": "Kod geçerli ama daha büyük referans indirimi uygulanıyor; indirimler birleşmez."
   },
   "Admin": {
     "dashboardTitle": "BagajPark Yönetim Masası",
@@ -1996,7 +2001,8 @@
     "accountDeletionGuest": "Hesabınızı bu sayfadan doğrudan kapatabilirsiniz.",
     "coordinatesRequired": "Yayındaki dükkanın konum pini silinemez; pini taşıyabilirsiniz.",
     "disputeWindowClosed": "Hasar veya kayıp bildirimi, valizini geri aldıktan sonraki 14 gün içinde yapılabilir. Bu süre doldu; yardım için bizimle iletişime geç.",
-    "checkInCapacityFull": "Dükkan kapasitesi dolu; valiz teslim alınamadı."
+    "checkInCapacityFull": "Dükkan kapasitesi dolu; valiz teslim alınamadı.",
+    "couponNoLongerValid": "Kupon artık geçerli değil (kotası doldu ya da süresi bitti). Güncel toplamı kontrol edip tekrar onaylayın."
   },
   "Emails": {
     "verificationSubject": "E-postanızı Doğrulayın",

@@ -136,12 +136,13 @@ describe("web createBookingAction", () => {
     m.claim.mockResolvedValueOnce({
       totalPrice: 1,
       couponId: "c1",
+      couponCode: "YAZ10",
       couponDiscountAmount: 0,
       referralDiscountAmount: 0,
       affiliateDiscountAmount: 0,
     });
     const res = await createBookingAction({ ...input, couponCode: "YAZ10", expectedTotal: 999 });
-    expect(res).toEqual({ success: false, error: "Errors.priceChanged" });
+    expect(res).toEqual({ success: false, error: "Errors.priceChanged", code: "price_changed" });
     expect(m.create).not.toHaveBeenCalled();
     expect(m.release).not.toHaveBeenCalled();
   });

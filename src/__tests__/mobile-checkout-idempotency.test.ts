@@ -152,7 +152,7 @@ describe("POST /api/mobile/checkout/intent", () => {
     mocks.claim.mockResolvedValue({ ok: false });
     const res = await POST(req({ couponCode: "BITTI", expectedTotal: 270 }));
     expect(res!.status).toBe(409);
-    expect(await res!.json()).toEqual({ error: "price_changed", totalPrice: 300 });
+    expect(await res!.json()).toEqual({ error: "price_changed", totalPrice: 300, reason: "coupon_unavailable" });
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
@@ -201,7 +201,7 @@ describe("POST /api/mobile/checkout/intent", () => {
     mocks.create.mockRejectedValueOnce(new CouponUnavailableError("c-1"));
     const changed = await POST(req({ couponCode: "YAZ", expectedTotal: 270 }));
     expect(changed!.status).toBe(409);
-    expect(await changed!.json()).toEqual({ error: "price_changed", totalPrice: 300 });
+    expect(await changed!.json()).toEqual({ error: "price_changed", totalPrice: 300, reason: "coupon_unavailable" });
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 });
