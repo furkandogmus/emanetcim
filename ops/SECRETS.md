@@ -75,6 +75,14 @@ göstermez. Misafirin kartı yeniden eklemesi gerekir. Bu yüzden `AUTH_SECRET`'
 döndürmeden önce `WALLET_PASS_AUTH_SECRET`'i eski `AUTH_SECRET` değeriyle sabitleyin.
 Pass Type ID sertifikasının yenilenmesi bu kimliği etkilemez.
 
+## TikTok ölçümü (`TIKTOK_*`)
+
+Opsiyonel, manifestte yok; boşken hiçbir şey gönderilmez. `TIKTOK_EVENTS_ACCESS_TOKEN` ve
+`TIKTOK_PIXEL_ID` SSM'de `/bagajpark/env/app/` altına, `TIKTOK_TEST_EVENT_CODE` yalnızca
+Events Manager doğrulaması süresince. Tarayıcı pixel kimliği derlemede gömülür: aynı değer
+GitHub repo değişkeni `NEXT_PUBLIC_TIKTOK_PIXEL_ID` olarak da girilir (yeni imaj gerekir).
+Açma sırası ve `tiktok_tracking` bayrağı: `docs/BUYUME.md` § TikTok reklam ölçümü.
+
 ## `scripts/secrets-remote.sh` — SSH'sız, değer basmadan
 
 Bütün işler sunucuda SSM Run Command ile olur; çıktı yalnızca anahtar adlarıdır (SSM komut

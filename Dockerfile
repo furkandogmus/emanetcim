@@ -49,6 +49,10 @@ ARG NEXT_PUBLIC_CRISP_WEBSITE_ID
 ENV NEXT_PUBLIC_CRISP_WEBSITE_ID=${NEXT_PUBLIC_CRISP_WEBSITE_ID}
 ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
 ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
+# TikTok pixel kimligi (gizli degil). Bos -> pixel hic yuklenmez; dolu olsa da
+# `tiktok_tracking` bayragi ve pazarlama onayi gerekir (docs/BUYUME.md).
+ARG NEXT_PUBLIC_TIKTOK_PIXEL_ID
+ENV NEXT_PUBLIC_TIKTOK_PIXEL_ID=${NEXT_PUBLIC_TIKTOK_PIXEL_ID}
 # `next.config.ts` `images.remotePatterns`i build aninda bundan turetir; yalnizca
 # calisma zamaninda verilirse next/image vitrin fotografini 400 ile reddeder
 # (2026-10-18). Yalnizca adres; sir degil.
