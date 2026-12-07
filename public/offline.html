@@ -42,14 +42,16 @@
       de: ["Keine Verbindung", "Prüfe deine Verbindung und versuche es erneut. Deine Buchungsdetails stehen auch in der Bestätigungs-E-Mail.", "Erneut versuchen"],
       fr: ["Hors connexion", "Vérifiez votre connexion et réessayez. Les détails de votre réservation sont aussi dans l'e-mail de confirmation.", "Réessayer"],
       ja: ["オフラインです", "接続を確認して、もう一度お試しください。予約内容は確認メールにも記載されています。", "再試行"],
-      fa: ["اتصال برقرار نیست", "اتصال اینترنت را بررسی کنید و دوباره تلاش کنید. جزئیات رزرو در ایمیل تأیید هم هست.", "تلاش دوباره"]
+      fa: ["اتصال برقرار نیست", "اتصال اینترنت را بررسی کنید و دوباره تلاش کنید. جزئیات رزرو در ایمیل تأیید هم هست.", "تلاش دوباره"],
+      ru: ["Нет подключения", "Проверьте подключение и попробуйте снова. Детали бронирования есть и в письме с подтверждением.", "Повторить"],
+      ar: ["لا يوجد اتصال", "تحقق من اتصالك بالإنترنت وحاول مرة أخرى. تفاصيل حجزك موجودة أيضًا في رسالة التأكيد.", "حاول مرة أخرى"]
     };
     var fromPath = (location.pathname.split("/")[1] || "").toLowerCase();
     var fromNav = (navigator.language || "en").slice(0, 2).toLowerCase();
     var lang = copy[fromPath] ? fromPath : copy[fromNav] ? fromNav : "en";
     var c = copy[lang];
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+    document.documentElement.dir = lang === "fa" || lang === "ar" ? "rtl" : "ltr";
     document.getElementById("t").textContent = c[0];
     document.getElementById("b").textContent = c[1];
     var btn = document.getElementById("r");

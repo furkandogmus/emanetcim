@@ -47,7 +47,7 @@ describe("formatInstant", () => {
   });
 
   it("FULL_DATE_TIME seçeneksiz toLocaleString ile aynı metni verir (tam yıl, saniye)", () => {
-    for (const l of ["tr", "en", "de", "fr", "ja", "fa"]) {
+    for (const l of ["tr", "en", "de", "fr", "ja", "fa", "ru", "ar"]) {
       const legacy = new Date(NEAR_MIDNIGHT).toLocaleString(bcp47ForUiLocale(l), {
         timeZone: "Europe/Istanbul",
       });

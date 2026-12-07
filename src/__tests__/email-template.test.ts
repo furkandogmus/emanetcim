@@ -32,6 +32,7 @@ describe("renderEmailHtml", () => {
 
   it("sağdan sola dillerde `dir=\"rtl\"` basar", () => {
     expect(renderEmailHtml({ ...BASE, locale: "fa" })).toContain('<div dir="rtl"');
+    expect(renderEmailHtml({ ...BASE, locale: "ar" })).toContain('<div dir="rtl"');
     // LTR dillerde oznitelik HIC basilmaz — bos `dir=""` degil.
     expect(renderEmailHtml({ ...BASE, locale: "tr" })).not.toContain("dir=");
     expect(renderEmailHtml({ ...BASE, locale: "ja" })).not.toContain("dir=");

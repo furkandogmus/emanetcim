@@ -23,6 +23,14 @@ test.describe('BagajPark Core Flows', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText('Drop Your Bags');
   });
 
+  // Arapca (2026-12-08) Farsca'dan sonra ikinci sagdan sola dil: sayfa yonu ve dili.
+  test('Arabic home page is right-to-left', async ({ page }) => {
+    await page.goto('/ar');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(/[؀-ۿ]/);
+  });
+
   test('should navigate to the search page when clicking the search bar', async ({ page }) => {
     await page.goto('/tr');
 

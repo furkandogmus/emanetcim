@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 // Tam dil dosyaları her sayfanın paketine ~760 KB ekliyordu; yalnızca üç metin.
 import GLOBAL_ERROR_COPY from "./global-error-copy.json";
+import { isRtlLocale } from "@/i18n/locales";
 const UI_LOCALES = [
   "tr",
   "en",
@@ -11,6 +12,7 @@ const UI_LOCALES = [
   "ja",
   "fa",
   "ru",
+  "ar",
 ] as const;
 
 type UiLocale = (typeof UI_LOCALES)[number];
@@ -56,7 +58,7 @@ export default function GlobalError({
   return (
     <html
       lang={htmlLang(locale)}
-      dir={locale === "fa" ? "rtl" : "ltr"}
+      dir={isRtlLocale(locale) ? "rtl" : "ltr"}
     >
       <body className="min-h-screen flex flex-col items-center justify-center gap-6 bg-gray-50 p-8 font-sans">
         <h1 className="text-2xl font-black text-gray-900">{c.errorTitle}</h1>

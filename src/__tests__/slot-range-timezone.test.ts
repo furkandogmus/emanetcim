@@ -98,7 +98,7 @@ describe("slot aralığı ↔ checkout biçim sözleşmesi", () => {
    * tam da hangi takvimin geçerli olduğunu açıklayan yerde yalan söyler.
    */
   it("saat dilimi ipucu şehri sabit yazmaz", () => {
-    for (const loc of ["tr", "en", "de", "fr", "fa", "ja"]) {
+    for (const loc of ["tr", "en", "de", "fr", "fa", "ja", "ru", "ar"]) {
       const messages = JSON.parse(
         fs.readFileSync(`src/locales/${loc}.json`, "utf8"),
       );

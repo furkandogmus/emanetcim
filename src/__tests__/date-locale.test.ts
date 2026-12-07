@@ -21,7 +21,7 @@ import { bcp47ForUiLocale } from "@/lib/intl-locale";
  */
 
 /** `src/i18n` yapılandırmasındaki desteklenen diller. */
-const SUPPORTED = ["tr", "en", "de", "fr", "ja", "fa"];
+const SUPPORTED = ["tr", "en", "de", "fr", "ja", "fa", "ru", "ar"];
 
 describe("bcp47ForUiLocale", () => {
   it("desteklenen HİÇBİR dil sessizce en-US'e düşmüyor", () => {
@@ -92,5 +92,17 @@ describe("locale'siz biçimlendirme kalmadı — mandal", () => {
         `değişir. \`bcp47ForUiLocale(locale)\` geçin:\n` +
         offenders.map((o) => `  ${o}`).join("\n"),
     ).toEqual([]);
+  });
+});
+
+describe("Arapca tarih ve sayi", () => {
+  it("Gregoryen takvim ve Latin rakam: sunucu ve tarayici ayni ciktiyi uretir", () => {
+    const tag = bcp47ForUiLocale("ar");
+    const d = new Date("2026-08-22T12:00:00Z");
+    const s = d.toLocaleDateString(tag, { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
+    expect(s).toContain("2026");
+    expect(s).toContain("22");
+    expect(s).not.toMatch(/[٠-٩۰-۹]/);
+    expect(new Intl.NumberFormat(tag).format(1234)).not.toMatch(/[٠-٩]/);
   });
 });
