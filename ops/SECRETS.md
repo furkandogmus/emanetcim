@@ -90,8 +90,13 @@ Açma sırası ve `tiktok_tracking` bayrağı: `docs/BUYUME.md` § TikTok reklam
 Opsiyonel, manifestte yok; boşken rezervasyon mesajları çevrilmez, orijinal gösterilir
 (`src/lib/translation`). Anahtar SSM'de `/bagajpark/env/app/` altına girer.
 
-Anahtarı GCP konsolunda (Credentials) iki kısıtla oluşturun: **API restrictions** yalnızca
-"Cloud Translation API", **Application restrictions** "IP addresses" ile sunucunun çıkış IP'si.
+Kurulu anahtar (2026-12-07): GCP projesi `bagajpark-694ad`, anahtar adı
+`bagajpark-server-translate`, SSM `/bagajpark/env/app/GOOGLE_TRANSLATE_API_KEY` (SecureString).
+İki kısıtı var: **API restrictions** yalnızca Cloud Translation API (`translate.googleapis.com`),
+**Application restrictions** "IP addresses" ile sunucunun EIP'si. **EIP değişirse anahtarın IP
+kısıtı da güncellenmeli**; yoksa her çağrı 403 `ACCESS_DENIED` alır, mesajlar orijinal
+gösterilir ve log'a bir kez `booking_message_translate_key_denied` düşer. Aynı sebeple
+dev ve CI'dan çağrı 403 alır: testler `fetch`i taklit eder, gerçek API'yi çağırmaz.
 İstek anahtarı `x-goog-api-key` başlığında taşır (URL'de değil). Rotasyon: yeni anahtarı
 oluştur → SSM'ye yaz → deploy → eskisini GCP'de sil; arada çeviri yalnızca bir kaç dakika
 orijinale düşer, mesajlaşma durmaz. Aylık karakter toplamı `/admin/booking-messages`'ta.

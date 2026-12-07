@@ -22,3 +22,14 @@ export interface TranslationProvider {
    */
   translate(texts: string[], targetLang: string): Promise<TranslationItem[]>;
 }
+
+/**
+ * Saglayici anahtari reddetti (Google 403: API ya da IP kisitlamasi, kapali faturalama).
+ * Gecici degil: cagiran bir kez acik bir sebeple loglar ve orijinali gosterir.
+ */
+export class TranslationAccessDeniedError extends Error {
+  constructor(readonly detail: string) {
+    super("translation_access_denied");
+    this.name = "TranslationAccessDeniedError";
+  }
+}

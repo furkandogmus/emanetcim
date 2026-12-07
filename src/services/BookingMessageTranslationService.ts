@@ -1,7 +1,7 @@
 import prisma from "@/lib/db";
 import logger from "@/lib/logger";
 import { sameLanguage } from "@/lib/booking-messaging";
-import { getTranslationProvider, GOOGLE_TRANSLATE_MAX_ITEMS } from "@/lib/translation";
+import { getTranslationProvider, GOOGLE_TRANSLATE_MAX_ITEMS, TranslationAccessDeniedError } from "@/lib/translation";
 
 /**
  * Mesaj cevirisi: TEMBEL, (mesaj, hedef dil) basina bir kez.
@@ -25,11 +25,15 @@ export type TranslatableMessage = {
 export type TranslationHit = { text: string; provider: string };
 
 const PAUSE_AFTER_FAILURE_MS = 60_000;
+/** Reddedilen anahtar (403) tekrar tekrar loglanmaz: sunucu IP'si degisti ya da kisit yanlis. */
+const PAUSE_AFTER_DENIED_MS = 10 * 60_000;
 let pausedUntil = 0;
+let deniedLogged = false;
 
 /** Yalnizca test icindir. */
 export function __resetTranslationPause(): void {
   pausedUntil = 0;
+  deniedLogged = false;
 }
 
 /** Saglayicinin faturaladigi birim: girdi karakteri (kod noktasi). */
@@ -63,10 +67,22 @@ export class BookingMessageTranslationService {
     try {
       results = await provider.translate(missing.map((m) => m.body), targetLang);
     } catch (err) {
+      if (err instanceof TranslationAccessDeniedError) {
+        pausedUntil = now.getTime() + PAUSE_AFTER_DENIED_MS;
+        if (!deniedLogged) {
+          deniedLogged = true;
+          logger.error(
+            { detail: err.detail, provider: provider.id },
+            "booking_message_translate_key_denied: anahtar reddedildi (API/IP kisiti ya da faturalama); mesajlar orijinal gosteriliyor",
+          );
+        }
+        return out;
+      }
       pausedUntil = now.getTime() + PAUSE_AFTER_FAILURE_MS;
       logger.warn({ err, count: missing.length, targetLang }, "booking_message_translate_failed");
       return out;
     }
+    deniedLogged = false;
 
     const rows = missing.map((m, i) => ({
       messageId: m.id,
