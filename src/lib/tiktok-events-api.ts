@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { fetchWithTimeout } from "@/lib/async-timeout";
 import { normalizeTrGsm10 } from "@/lib/netgsm";
-import type { TikTokEventName } from "@/lib/tiktok-pixel";
+import type { TikTokEventName, TikTokEventProps } from "@/lib/tiktok-pixel";
 
 /**
  * TikTok Events API (sunucu tarafi, v1.3). Bicim TikTok'un `event/track` ucu:
@@ -65,8 +65,8 @@ export type TikTokServerEvent = {
   eventId: string;
   eventTime: Date;
   user: TikTokUserInput;
-  properties?: { value?: number; currency?: "TRY"; content_id?: string; content_type?: "product" };
-  pageUrl?: string | null;
+  properties?: TikTokEventProps;
+  page?: { url?: string | null; referrer?: string | null };
 };
 
 /** Kullanici alani: kimlikler hash'li, bos alan hic yazilmaz. */
@@ -95,7 +95,9 @@ export function buildTikTokPayload(config: TikTokServerConfig, events: TikTokSer
       event_id: e.eventId,
       user: buildTikTokUser(e.user),
       ...(e.properties ? { properties: e.properties } : {}),
-      ...(e.pageUrl ? { page: { url: e.pageUrl } } : {}),
+      ...(e.page?.url
+        ? { page: { url: e.page.url, ...(e.page.referrer ? { referrer: e.page.referrer } : {}) } }
+        : {}),
     })),
   };
 }

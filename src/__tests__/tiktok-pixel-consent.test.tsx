@@ -1,5 +1,6 @@
 /**
  * @vitest-environment jsdom
+ * @vitest-environment-options {"url": "https://www.bagajpark.com/tr"}
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
@@ -9,9 +10,11 @@ import {
   MARKETING_CONSENT_STORAGE_KEY,
   hasMarketingConsent,
   persistMarketingConsent,
-  placeOrderEventId,
+  consentRuntime,
+  purchaseEventId,
+  registrableCookieDomain,
 } from "@/lib/marketing-consent";
-import { loadTikTokPixel, trackTikTok } from "@/lib/tiktok-pixel";
+import { loadTikTokPixel, shopContentProps, trackTikTok } from "@/lib/tiktok-pixel";
 
 vi.mock("next-intl", () => ({ useTranslations: () => (k: string) => k }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/tr" }));
@@ -37,15 +40,23 @@ function reset() {
   sessionStorage.clear();
   for (const c of document.cookie.split("; ")) {
     const name = c.split("=")[0];
-    if (name) document.cookie = `${name}=; path=/; max-age=0`;
+    if (name) {
+      document.cookie = `${name}=; path=/; max-age=0`;
+      document.cookie = `${name}=; path=/; max-age=0; domain=.bagajpark.com`;
+    }
   }
   document.head.innerHTML = "";
   delete (window as unknown as { ttq?: unknown }).ttq;
 }
 
+let reload: ReturnType<typeof vi.fn<() => void>>;
+const realReload = consentRuntime.reload;
+
 beforeEach(() => {
   reset();
   vi.resetModules();
+  reload = vi.fn<() => void>();
+  consentRuntime.reload = reload;
   // jsdom'da yok; serit yuksekligini olcmek icin kullaniliyor.
   vi.stubGlobal(
     "ResizeObserver",
@@ -58,6 +69,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  consentRuntime.reload = realReload;
 });
 
 describe("pixel yukleyici", () => {
@@ -88,14 +101,19 @@ describe("pixel yukleyici", () => {
   it("olay kuyruga `event_id` ile girer; onay geri alininca olay atilmaz", () => {
     persistMarketingConsent(true);
     loadTikTokPixel(PIXEL);
-    const eventId = placeOrderEventId("booking-1");
-    trackTikTok("PlaceAnOrder", { value: 240, currency: "TRY", content_id: "shop-1" }, eventId);
+    const eventId = purchaseEventId("booking-1");
+    trackTikTok("Purchase", { value: 240, currency: "TRY", ...shopContentProps("shop-1") }, eventId);
     const queue = (window as unknown as { ttq: unknown[] }).ttq;
     expect(queue).toContainEqual([
       "track",
-      "PlaceAnOrder",
-      { value: 240, currency: "TRY", content_id: "shop-1" },
-      { event_id: "place-order-booking-1" },
+      "Purchase",
+      {
+        value: 240,
+        currency: "TRY",
+        content_type: "product",
+        contents: [{ content_id: "shop-1", content_type: "product" }],
+      },
+      { event_id: "purchase-booking-1" },
     ]);
 
     persistMarketingConsent(false);
@@ -193,5 +211,49 @@ describe("cerez seridi: pazarlama secenegi", () => {
     fireEvent.click(screen.getByTestId("cookie-consent-essential"));
     expect(localStorage.getItem(MARKETING_CONSENT_STORAGE_KEY)).toBe("denied");
     expect(cookie("bp_mkt")).toBeUndefined();
+  });
+});
+
+describe("onay geri alma (KVKK)", () => {
+  it("kayitli alan: localhost/IP null, www ve com.tr dogru", () => {
+    expect(registrableCookieDomain("localhost")).toBeNull();
+    expect(registrableCookieDomain("127.0.0.1")).toBeNull();
+    expect(registrableCookieDomain("bagajpark.com")).toBe(".bagajpark.com");
+    expect(registrableCookieDomain("www.bagajpark.com")).toBe(".bagajpark.com");
+    expect(registrableCookieDomain("shop.example.com.tr")).toBe(".example.com.tr");
+  });
+
+  it("geri almada pixel onayi kaldirilir, cerezler host ve alan genelinde silinir, sayfa yenilenir", () => {
+    persistMarketingConsent(true);
+    // Pixel `_ttp`yi alan geneline, ttclid'i host'a yazmis olsun.
+    document.cookie = "_ttp=TTP_ID_1234; path=/; domain=.bagajpark.com";
+    document.cookie = "bp_ttclid=CLICKID12345; path=/";
+    const ttq = { revokeConsent: vi.fn(), disableCookie: vi.fn() };
+    (window as unknown as { ttq: unknown }).ttq = ttq;
+    const writes: string[] = [];
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    vi.spyOn(document, "cookie", "set").mockImplementation((v: string) => {
+      writes.push(v);
+      desc.set!.call(document, v);
+    });
+
+    persistMarketingConsent(false);
+
+    expect(ttq.revokeConsent).toHaveBeenCalledOnce();
+    expect(ttq.disableCookie).toHaveBeenCalledOnce();
+    for (const name of ["bp_mkt", "bp_ttclid", "_ttp"]) {
+      expect(writes.some((w) => w.startsWith(`${name}=;`) && w.includes("max-age=0") && !w.includes("domain="))).toBe(true);
+      expect(writes.some((w) => w.startsWith(`${name}=;`) && w.includes("domain=.bagajpark.com"))).toBe(true);
+    }
+    vi.restoreAllMocks();
+    expect(cookie("_ttp")).toBeUndefined();
+    expect(cookie("bp_ttclid")).toBeUndefined();
+    expect(cookie("bp_mkt")).toBeUndefined();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("ilk ziyaretteki red sayfayi yenilemez", () => {
+    persistMarketingConsent(false);
+    expect(reload).not.toHaveBeenCalled();
   });
 });

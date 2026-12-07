@@ -1,23 +1,35 @@
 import { hasMarketingConsent } from "@/lib/marketing-consent";
 
-/** TikTok standart olay adlari; Events API ile ayni yazim (tekillestirme adla da eslesir). */
+/**
+ * TikTok standart olay adlari (ads.tiktok.com/help/article/standard-events-parameters);
+ * Events API ile ayni yazim, tekillestirme adla da eslesir. Donusum tek olay: `Purchase`
+ * rezervasyon aninda. Teslimde ikinci bir olay YOK (donusum iki kez sayilmasin).
+ */
 export const TIKTOK_EVENTS = {
   ViewContent: "ViewContent",
   Search: "Search",
   InitiateCheckout: "InitiateCheckout",
   CompleteRegistration: "CompleteRegistration",
-  PlaceAnOrder: "PlaceAnOrder",
-  CompletePayment: "CompletePayment",
+  Purchase: "Purchase",
 } as const;
 export type TikTokEventName = (typeof TIKTOK_EVENTS)[keyof typeof TIKTOK_EVENTS];
 
+export type TikTokContent = { content_id: string; content_type: "product"; content_name?: string };
+
+/** Urun parametreleri `contents[]` icinde; tekil ust seviye `content_id` gonderilmez. */
 export type TikTokEventProps = {
   value?: number;
   currency?: "TRY";
-  content_id?: string;
   content_type?: "product";
-  search_string?: string;
+  contents?: TikTokContent[];
 };
+
+/** Dukkan = urun. Tarayici ve sunucu ayni bicimi kurar. */
+export function shopContentProps(shopId: string, shopName?: string | null): Required<Pick<TikTokEventProps, "content_type" | "contents">> {
+  const content: TikTokContent = { content_id: shopId, content_type: "product" };
+  if (shopName) content.content_name = shopName;
+  return { content_type: "product", contents: [content] };
+}
 
 type TtqQueue = unknown[] & {
   methods: string[];
@@ -88,7 +100,7 @@ export function loadTikTokPixel(pixelId: string): boolean {
 
 /**
  * Tarayici olayi. Onay yoksa ya da pixel yuklenmediyse hicbir sey yapmaz; `eventId`
- * sunucunun gonderdigiyle ayni olmali (bkz. `placeOrderEventId`).
+ * sunucunun gonderdigiyle ayni olmali (bkz. `purchaseEventId`).
  */
 export function trackTikTok(event: TikTokEventName, props?: TikTokEventProps, eventId?: string): void {
   if (typeof window === "undefined" || !hasMarketingConsent()) return;

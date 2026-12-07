@@ -107,15 +107,25 @@ Mobil uygulama SDK'sı kapsam dışı.
 | `Search` | arama sonucu geldiğinde | tarayıcı |
 | `InitiateCheckout` | ödeme ekranı açılınca | tarayıcı |
 | `CompleteRegistration` | e-postayla misafir kaydı (Google/Apple girişi sayılmaz) | tarayıcı |
-| `PlaceAnOrder` | rezervasyon yazılınca (`value` = toplam, TRY, `content_id` = dükkan) | tarayıcı + sunucu, aynı `event_id` (`place-order-<bookingId>`) |
-| `CompletePayment` | esnaf teslim edince (ödeme tezgahta); zorla teslimde yok | yalnızca sunucu |
+| `Purchase` | rezervasyon yazılınca (`value` = toplam, TRY) | tarayıcı + sunucu, aynı `event_id` (`purchase-<bookingId>`) |
+
+Olay adları TikTok'un standart olay listesinden
+([standard-events-parameters](https://ads.tiktok.com/help/article/standard-events-parameters));
+ürün `contents: [{ content_id: <dükkan>, content_type: "product", content_name }]` +
+`content_type: "product"`. Dönüşüm **tek** olaydır: teslimde ikinci olay yok (iki kez
+sayılmasın, misafir onayını geri almışken veri gitmesin). Rezervasyondaki
+`marketingConsentAt` / `tiktokClickId` / `tiktokBrowserId` yalnızca atıf raporlaması için
+tutulur. Sunucu olayı tarayıcının sayfa adresini ve yönlendireni (`page.url`/`referrer`) taşır.
 
 Onay modeli: eski `bagajpark-cookie-consent` (`all`/`essential`) analitik demek, `all`
 pazarlama onayı **sayılmaz** (KVKK yurt dışı aktarımda açık rıza). Pazarlama ayrı anahtarda
 (`bagajpark-marketing-consent` = `granted`/`denied`) ve sunucunun okuduğu `bp_mkt=1`
 çerezinde. Şeridin pazarlama kutusu yalnızca bayrak açık ve pixel yapılandırılmışken görünür;
 açıldığında eski seçimi olanlara şerit bir kez daha çıkar. Onay altbilgideki "Çerez
-tercihleri" ile geri alınır. `ttclid` ve `_ttp` yalnızca onayla rezervasyona yazılır.
+tercihleri" ile geri alınır: geri almada `ttq.revokeConsent`/`disableCookie` çağrılır,
+`_ttp`, `bp_ttclid`, `bp_mkt` hem host'a özel hem `.bagajpark.com` alanında silinir ve sayfa
+yeniden yüklenir (yüklenmiş pixel ancak böyle gider). `ttclid` ve `_ttp` yalnızca onayla
+rezervasyona yazılır.
 E-posta (kırpılmış, küçük harf), telefon (E.164) ve kullanıcı kimliği SHA-256 ile gider.
 
 **Açma sırası (sahip):**
@@ -128,12 +138,14 @@ E-posta (kırpılmış, küçük harf), telefon (E.164) ve kullanıcı kimliği 
 4. `/admin/feature-flags` → `tiktok_tracking` aç. Değişiklik sunucu olaylarına ~1 dk'da,
    önbellekli sayfalardaki pixel'e en geç ~5 dk'da yansır (bayrak 60 sn önbellek, sayfa ISR).
 5. Pazarlama kutusunu işaretleyip bir dükkânı açın, rezervasyon yapın; Test Events'te
-   `PlaceAnOrder` tarayıcı ve sunucudan **tek** olay olarak görünmeli. Teslimden sonra `CompletePayment`.
+   `Purchase` tarayıcı ve sunucudan **tek** olay olarak görünmeli (deduplicated). Sunucu
+   logunda `tiktok_pixel_id_mismatch` uyarısı olmamalı.
 6. Doğrulanınca `TIKTOK_TEST_EVENT_CODE`'u SSM'den silip render/deploy edin; yoksa gerçek
    olaylar test sekmesine düşer.
 
 Kapatmak için yalnızca bayrağı kapatın (redeploy gerekmez). Açık sekmede yüklenmiş pixel
-sayfa yenilenene kadar durur; sunucu olayları ~1 dk içinde kesilir.
+sayfa yenilenene kadar durur; sunucu olayları ~1 dk içinde kesilir. Veritabanı düşükken
+bayrak okuması 10 sn önbellekte hata olarak kalır ve TikTok kapalı sayılır.
 
 ## 6. Ücretsiz/PR kanalları (ilk 30 gün)
 - TripAdvisor forum + Reddit r/istanbul "where to store luggage" başlıklarında **bilgilendirici** yanıtlar (spam değil; tek link, şehir landing'ine).

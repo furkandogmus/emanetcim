@@ -80,11 +80,17 @@ describe("sendTikTokEvents", () => {
 
     const res = await sendTikTokEvents({ ...config, testEventCode: "TEST123" }, [
       {
-        event: "PlaceAnOrder",
-        eventId: "place-order-b1",
+        event: "Purchase",
+        eventId: "purchase-b1",
         eventTime: new Date("2026-12-07T10:00:00Z"),
         user: { userId: "abc123", email: "Test@Example.com", ttclid: "CLICK_ID_123", ttp: "TTP_ID_1234", ip: "203.0.113.5", userAgent: "UA/1" },
-        properties: { value: 240, currency: "TRY", content_id: "shop-1", content_type: "product" },
+        properties: {
+          value: 240,
+          currency: "TRY",
+          content_type: "product",
+          contents: [{ content_id: "shop-1", content_type: "product" }],
+        },
+        page: { url: "https://bagajpark.com/tr/checkout/shop-1", referrer: "https://www.tiktok.com/" },
       },
     ]);
 
@@ -101,9 +107,9 @@ describe("sendTikTokEvents", () => {
       test_event_code: "TEST123",
       data: [
         {
-          event: "PlaceAnOrder",
+          event: "Purchase",
           event_time: 1796637600,
-          event_id: "place-order-b1",
+          event_id: "purchase-b1",
           user: {
             email: SHA_EMAIL,
             external_id: SHA_USER,
@@ -112,7 +118,13 @@ describe("sendTikTokEvents", () => {
             ip: "203.0.113.5",
             user_agent: "UA/1",
           },
-          properties: { value: 240, currency: "TRY", content_id: "shop-1", content_type: "product" },
+          properties: {
+            value: 240,
+            currency: "TRY",
+            content_type: "product",
+            contents: [{ content_id: "shop-1", content_type: "product" }],
+          },
+          page: { url: "https://bagajpark.com/tr/checkout/shop-1", referrer: "https://www.tiktok.com/" },
         },
       ],
     });
@@ -122,7 +134,7 @@ describe("sendTikTokEvents", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await sendTikTokEvents(config, [
-      { event: "CompletePayment", eventId: "e", eventTime: new Date(0), user: {} },
+      { event: "Purchase", eventId: "e", eventTime: new Date(0), user: {} },
     ]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("test_event_code");
   });
@@ -146,11 +158,19 @@ describe("marketingAttributionFromCookies", () => {
   it("onayla ttclid ve _ttp okunur, bozuk deger dusurulur", async () => {
     const { marketingAttributionFromCookies } = await import("@/lib/booking-source");
     const jar: Record<string, string> = { bp_mkt: "1", bp_ttclid: "CLICK_ID_123", _ttp: "<script>" };
-    expect(marketingAttributionFromCookies((n) => jar[n], req)).toMatchObject({
+    expect(
+      marketingAttributionFromCookies((n) => jar[n], {
+        ...req,
+        pageUrl: "https://bagajpark.com/tr/checkout/shop-1",
+        referrer: "javascript:alert(1)",
+      }),
+    ).toMatchObject({
       tiktokClickId: "CLICK_ID_123",
       tiktokBrowserId: null,
       ip: "203.0.113.5",
       userAgent: "UA/1",
+      pageUrl: "https://bagajpark.com/tr/checkout/shop-1",
+      referrer: null,
     });
   });
 });

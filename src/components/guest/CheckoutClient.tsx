@@ -47,8 +47,8 @@ import {
   PLAUSIBLE_EVENTS,
   trackPlausibleEvent,
 } from "@/lib/plausible-events";
-import { TIKTOK_EVENTS, trackTikTok } from "@/lib/tiktok-pixel";
-import { placeOrderEventId } from "@/lib/marketing-consent";
+import { TIKTOK_EVENTS, shopContentProps, trackTikTok } from "@/lib/tiktok-pixel";
+import { purchaseEventId } from "@/lib/marketing-consent";
 import { useKeyboardAware } from "@/lib/hooks/useKeyboardAware";
 import WebPushOptIn from "@/components/WebPushOptIn";
 import StayDaysPicker from "@/components/guest/StayDaysPicker";
@@ -170,8 +170,8 @@ export default function CheckoutClient({
 
   useEffect(() => {
     trackPlausibleEvent(PLAUSIBLE_EVENTS.CheckoutStarted, { shopId });
-    trackTikTok(TIKTOK_EVENTS.InitiateCheckout, { content_id: shopId, content_type: "product", currency: "TRY" });
-  }, [shopId]);
+    trackTikTok(TIKTOK_EVENTS.InitiateCheckout, { ...shopContentProps(shopId, shopName), currency: "TRY" });
+  }, [shopId, shopName]);
 
   /*
     GUN BAZLI: misafir yalnizca gun secer. Sunucunun istedigi pencere dukkanin
@@ -390,6 +390,9 @@ export default function CheckoutClient({
       checkOutTime: checkOutDate,
       couponCode: couponCode.trim() || undefined,
       referralCode: couponEntered ? undefined : referralInput || undefined,
+      // Sunucu `Purchase` olayinin `page` alani; yalnizca pazarlama onayi varsa kullanilir.
+      pageUrl: window.location.href,
+      referrer: document.referrer || undefined,
     });
 
     setIsProcessing(false);
@@ -401,9 +404,9 @@ export default function CheckoutClient({
       trackPlausibleEvent(PLAUSIBLE_EVENTS.BookingCreated, { shopId });
       // Sunucu ayni `event_id` ile gonderir; TikTok ikisini tek olay sayar.
       trackTikTok(
-        TIKTOK_EVENTS.PlaceAnOrder,
-        { value: result.totalPrice, currency: "TRY", content_id: shopId, content_type: "product" },
-        placeOrderEventId(result.bookingId),
+        TIKTOK_EVENTS.Purchase,
+        { value: result.totalPrice, currency: "TRY", ...shopContentProps(shopId, shopName) },
+        purchaseEventId(result.bookingId),
       );
       if ("qrCodeToken" in result && result.qrCodeToken) {
         QRCode.toDataURL(result.qrCodeToken, { width: 220, margin: 2 })

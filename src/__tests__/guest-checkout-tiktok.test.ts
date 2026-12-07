@@ -70,6 +70,8 @@ const marketing = {
   tiktokBrowserId: null,
   ip: "203.0.113.5",
   userAgent: "UA/1",
+  pageUrl: null,
+  referrer: null,
 };
 
 function input(overrides: Partial<GuestCheckoutInput> = {}): GuestCheckoutInput {
