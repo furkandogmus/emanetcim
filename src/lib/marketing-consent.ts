@@ -53,16 +53,66 @@ export function hasMarketingConsent(): boolean {
   return readMarketingConsent() === "granted";
 }
 
-function writeCookie(name: string, value: string, maxAgeS: number): void {
+function writeCookie(name: string, value: string, maxAgeS: number, domain?: string): void {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${name}=${value}; path=/; max-age=${maxAgeS}; SameSite=Lax${secure}`;
+  const scope = domain ? `; domain=${domain}` : "";
+  document.cookie = `${name}=${value}; path=/; max-age=${maxAgeS}; SameSite=Lax${scope}${secure}`;
+}
+
+/*
+  Ikinci seviye kamu son ekleri (`com.tr`, `co.uk`): bunlarda kayitli alan uc etikettir.
+  Tam Public Suffix List gerekmez; site tek bir alan adinda calisiyor.
+*/
+const SECOND_LEVEL_SUFFIXES = new Set(["com", "co", "org", "net", "gov", "edu", "ac", "gen", "bel"]);
+
+/**
+ * Cerez silmek icin kayitli alan (`.bagajpark.com`). `localhost`, IP ve tek etiketli
+ * adlarda null: oralarda yalnizca host'a ozel cerez vardir.
+ */
+export function registrableCookieDomain(hostname: string): string | null {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".") || /^[\d.]+$/.test(host) || host.includes(":")) return null;
+  const labels = host.split(".");
+  const take =
+    labels.length >= 3 && labels[labels.length - 1].length === 2 && SECOND_LEVEL_SUFFIXES.has(labels[labels.length - 2])
+      ? 3
+      : 2;
+  return `.${labels.slice(-take).join(".")}`;
+}
+
+type RevocableTtq = { revokeConsent?: () => void; disableCookie?: () => void };
+
+/**
+ * Onay geri alma (KVKK). Pixel `_ttp`yi kayitli alana (`.bagajpark.com`) yazabildigi
+ * icin cerezler hem host'a ozel hem alan genelinde silinir. Yuklenmis `events.js` ve
+ * gecmis gozlemcisi sayfadan sokulemez: tam yeniden yukleme onlari kaldirir.
+ */
+function revokeMarketingTracking(): void {
+  const ttq = (window as unknown as { ttq?: RevocableTtq }).ttq;
+  try {
+    ttq?.revokeConsent?.();
+    ttq?.disableCookie?.();
+  } catch {
+    /* pixel hatasi geri almayi durdurmaz */
+  }
+  const domain = registrableCookieDomain(window.location.hostname);
+  for (const name of [MARKETING_CONSENT_COOKIE, TIKTOK_CLICK_ID_COOKIE, TIKTOK_BROWSER_ID_COOKIE]) {
+    writeCookie(name, "", 0);
+    if (domain) writeCookie(name, "", 0, domain);
+  }
+  try {
+    window.sessionStorage.removeItem(PENDING_CLICK_ID_SESSION_KEY);
+  } catch {
+    /* yoksay */
+  }
 }
 
 /**
- * Secimi saklar. Reddedilince sunucu cerezi ve ttclid silinir; pixel'in `_ttp`
- * cerezi de silinir ki sonraki rezervasyona tasinmasin.
+ * Secimi saklar. Red cerezleri siler; daha once VERILMIS onay geri alindiysa sayfa
+ * yeniden yuklenir ki calisan pixel gitsin (ilk ziyaretteki redde gerek yok).
  */
 export function persistMarketingConsent(granted: boolean): void {
+  const wasGranted = readMarketingConsent() === "granted";
   try {
     window.localStorage.setItem(MARKETING_CONSENT_STORAGE_KEY, granted ? "granted" : "denied");
   } catch {
@@ -73,10 +123,14 @@ export function persistMarketingConsent(granted: boolean): void {
     flushPendingTikTokClickId();
     return;
   }
-  for (const name of [MARKETING_CONSENT_COOKIE, TIKTOK_CLICK_ID_COOKIE, TIKTOK_BROWSER_ID_COOKIE]) {
-    writeCookie(name, "", 0);
-  }
+  revokeMarketingTracking();
+  if (wasGranted) consentRuntime.reload();
 }
+
+/** Testlerin degistirebildigi tek yan etki: jsdom `location.reload`u taklit ettirmez. */
+export const consentRuntime = {
+  reload: () => window.location.reload(),
+};
 
 /**
  * Inis adresindeki `ttclid`: onay varsa hemen cereze, yoksa sekme belleginde bekler ve
@@ -111,10 +165,6 @@ function flushPendingTikTokClickId(): void {
  * Tarayici ve sunucu ayni `event_id`yi gonderir, TikTok ikisini tekilleştirir.
  * Rezervasyon kimliginden turer: iki taraf da onu bilir, baska bir paylasim gerekmez.
  */
-export function placeOrderEventId(bookingId: string): string {
-  return `place-order-${bookingId}`;
-}
-
-export function completePaymentEventId(bookingId: string): string {
-  return `complete-payment-${bookingId}`;
+export function purchaseEventId(bookingId: string): string {
+  return `purchase-${bookingId}`;
 }

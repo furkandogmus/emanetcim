@@ -266,6 +266,6 @@ function notifyCreated(
   });
   // TikTok yavaslasa ya da dusse de rezervasyon coktan yazildi; istek 3 sn'de iptal edilir.
   void tiktokEventsService
-    .trackPlaceAnOrder(booking, input.guest, marketing)
-    .catch((err) => logger.warn({ err, bookingId: booking.id }, 'tiktok_place_order_failed'));
+    .trackPurchase(booking, input.guest, marketing, shop.name)
+    .catch((err) => logger.warn({ err, bookingId: booking.id }, 'tiktok_purchase_failed'));
 }

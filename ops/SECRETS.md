@@ -81,6 +81,8 @@ Opsiyonel, manifestte yok; boşken hiçbir şey gönderilmez. `TIKTOK_EVENTS_ACC
 `TIKTOK_PIXEL_ID` SSM'de `/bagajpark/env/app/` altına, `TIKTOK_TEST_EVENT_CODE` yalnızca
 Events Manager doğrulaması süresince. Tarayıcı pixel kimliği derlemede gömülür: aynı değer
 GitHub repo değişkeni `NEXT_PUBLIC_TIKTOK_PIXEL_ID` olarak da girilir (yeni imaj gerekir).
+İki pixel kimliği farklıysa tekilleştirme çalışmaz ve dönüşüm iki kez sayılır; sunucu ilk
+olayda `tiktok_pixel_id_mismatch` uyarısı loglar.
 Açma sırası ve `tiktok_tracking` bayrağı: `docs/BUYUME.md` § TikTok reklam ölçümü.
 
 ## `scripts/secrets-remote.sh` — SSH'sız, değer basmadan

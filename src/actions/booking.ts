@@ -50,6 +50,9 @@ export type CreateBookingInput = {
   expectedTotal?: number;
   /** Istege bagli tekrar-deneme anahtari (mobil `Idempotency-Key` ile ayni kural). */
   idempotencyKey?: string;
+  /** TikTok `Purchase` olayinin sayfa adresi ve yonlendireni; yalnizca pazarlama onayiyla gider. */
+  pageUrl?: string;
+  referrer?: string;
 };
 
 /** Servis reddinin cevirisi; `CAPACITY_EXCEEDED` vb. `BOOKING_REJECTION_TO_KEY`ten. */
@@ -117,6 +120,8 @@ export async function createBookingAction(data: CreateBookingInput) {
       marketing: marketingAttributionFromCookies((name) => cookieStore.get(name)?.value, {
         ip: ip === "unknown" ? null : ip,
         userAgent: headerStore.get("user-agent"),
+        pageUrl: data.pageUrl,
+        referrer: data.referrer,
       }),
     });
   } catch (e: unknown) {
@@ -149,7 +154,7 @@ export async function createBookingAction(data: CreateBookingInput) {
   return {
     success: true as const,
     bookingId: result.booking.id,
-    // Tarayici `PlaceAnOrder` olayinin tutari: sunucunun yazdigi, istemcinin hesabi degil.
+    // Tarayici `Purchase` olayinin tutari: sunucunun yazdigi, istemcinin hesabi degil.
     totalPrice: moneyToNumber(result.booking.totalPrice),
     qrCodeToken: result.booking.qrCodeToken,
     status: result.booking.status,

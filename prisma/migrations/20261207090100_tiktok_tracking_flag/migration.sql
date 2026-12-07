@@ -8,7 +8,7 @@ VALUES (
   'tiktok_tracking',
   false,
   100,
-  'TikTok reklam olcumu: pazarlama onayi veren web ziyaretcisinde TikTok pixel ve sunucu tarafi Events API (PlaceAnOrder, CompletePayment). SSM''de TIKTOK_* anahtarlari yoksa acmak bir sey degistirmez. Degisiklik ~1 dk icinde (onbellekli sayfalarda ~5 dk) yansir.',
+  'TikTok reklam olcumu: pazarlama onayi veren web ziyaretcisinde TikTok pixel ve sunucu tarafi Events API (Purchase, rezervasyon aninda). SSM''de TIKTOK_* anahtarlari yoksa acmak bir sey degistirmez. Degisiklik ~1 dk icinde (onbellekli sayfalarda ~5 dk) yansir.',
   now(),
   now()
 )

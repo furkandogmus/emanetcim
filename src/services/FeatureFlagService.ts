@@ -5,6 +5,12 @@ import { writeAuditLog } from "@/lib/audit-log";
 import { featureFlagConfirmPhrase, isRiskyFeatureFlag } from "@/lib/admin-risky-settings";
 
 const TTL_MS = 60_000;
+/**
+ * Basarisiz okuma da kisa sure onbellekte kalir: veritabani dusukken her layout
+ * cizimi (bayrak artik kok layout'ta okunuyor) yeni bir baglanti denemesi yapmasin.
+ * Hata AYNEN yeniden firlatilir; cagiranlarin davranisi degismez.
+ */
+const FAILURE_TTL_MS = 10_000;
 
 export type FeatureFlagContext = {
   userId?: string;
@@ -18,6 +24,7 @@ type FlagRow = {
 };
 
 let cache: { map: Map<string, FlagRow>; at: number } | null = null;
+let failure: { error: unknown; at: number } | null = null;
 
 function parseAllowlist(value: Prisma.JsonValue | null): string[] | null {
   if (value == null) return null;
@@ -41,20 +48,29 @@ function stableBucket(userId: string, flagKey: string): number {
 
 export function invalidateFeatureFlagsCache(): void {
   cache = null;
+  failure = null;
 }
 
 async function loadMap(): Promise<Map<string, FlagRow>> {
   if (cache && Date.now() - cache.at < TTL_MS) {
     return cache.map;
   }
-  const rows = await prisma.featureFlag.findMany({
-    select: {
-      key: true,
-      enabled: true,
-      rolloutPct: true,
-      allowedUserIds: true,
-    },
-  });
+  if (failure && Date.now() - failure.at < FAILURE_TTL_MS) throw failure.error;
+  let rows: FlagRow[];
+  try {
+    rows = await prisma.featureFlag.findMany({
+      select: {
+        key: true,
+        enabled: true,
+        rolloutPct: true,
+        allowedUserIds: true,
+      },
+    });
+  } catch (error) {
+    failure = { error, at: Date.now() };
+    throw error;
+  }
+  failure = null;
   const map = new Map<string, FlagRow>();
   for (const r of rows) {
     map.set(r.key, {

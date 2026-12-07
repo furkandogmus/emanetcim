@@ -89,11 +89,30 @@ export type MarketingAttribution = {
   /** Events API eslestirmesi icin; veritabanina yazilmaz. */
   ip: string | null;
   userAgent: string | null;
+  pageUrl: string | null;
+  referrer: string | null;
 };
+
+/** Istemciden gelen adres: yalnizca http(s), makul uzunlukta; digeri dusurulur. */
+function sanitizeHttpUrl(raw: string | null | undefined): string | null {
+  const v = raw?.trim();
+  if (!v || v.length > 2048) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export function marketingAttributionFromCookies(
   getCookie: (name: string) => string | undefined,
-  request: { ip: string | null; userAgent: string | null },
+  request: {
+    ip: string | null;
+    userAgent: string | null;
+    pageUrl?: string | null;
+    referrer?: string | null;
+  },
   now: Date = new Date(),
 ): MarketingAttribution | null {
   if (getCookie(MARKETING_CONSENT_COOKIE) !== "1") return null;
@@ -103,5 +122,7 @@ export function marketingAttributionFromCookies(
     tiktokBrowserId: sanitizeTikTokId(getCookie(TIKTOK_BROWSER_ID_COOKIE)),
     ip: request.ip,
     userAgent: request.userAgent?.slice(0, 512) || null,
+    pageUrl: sanitizeHttpUrl(request.pageUrl),
+    referrer: sanitizeHttpUrl(request.referrer),
   };
 }
