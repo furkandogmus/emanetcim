@@ -27,8 +27,9 @@ describe("rtl", () => {
     jest.spyOn(I18nManager, "allowRTL").mockImplementation(() => undefined);
   });
 
-  it("yalniz Farsca sagdan sola", () => {
+  it("yalniz Farsca ve Arapca sagdan sola", () => {
     expect(isRtlLanguage("fa")).toBe(true);
+    expect(isRtlLanguage("ar")).toBe(true);
     for (const l of ["tr", "en", "de", "ru", "fr", "ja"]) expect(isRtlLanguage(l)).toBe(false);
   });
 
@@ -42,6 +43,24 @@ describe("rtl", () => {
     expect(I18nManager.allowRTL).toHaveBeenCalledWith(true);
     expect(I18nManager.forceRTL).toHaveBeenCalledWith(true);
     expect(Updates.reloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("Arapca secilince de RTL'e zorlar ve yeniden yukler", async () => {
+    await expect(syncLayoutDirection("ar", true)).resolves.toBe(true);
+    expect(I18nManager.forceRTL).toHaveBeenCalledWith(true);
+    expect(Updates.reloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("Farsca ile Arapca arasinda gecis yonu degistirmez, yeniden yuklemez", async () => {
+    const rtl = jest.replaceProperty(I18nManager, "isRTL", true);
+    try {
+      await expect(syncLayoutDirection("ar", true)).resolves.toBe(false);
+      await expect(syncLayoutDirection("fa", true)).resolves.toBe(false);
+      expect(I18nManager.forceRTL).not.toHaveBeenCalled();
+      expect(Updates.reloadAsync).not.toHaveBeenCalled();
+    } finally {
+      rtl.restore();
+    }
   });
 
   it("acilista ayni yon icin kayitli deneme varsa yeniden yuklemez", async () => {

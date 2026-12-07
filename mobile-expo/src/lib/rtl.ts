@@ -5,13 +5,13 @@ import * as Updates from "expo-updates";
 /**
  * Yerlesim yonu uygulama dilinden gelir, cihazdan degil. expo-localization'in `supportsRTL`
  * ayari bilerek KAPALI: iOS'ta her acilista `forceRTL`'i cihaz diline geri yaziyor; bu hem
- * uygulama icinden secilen Farsca'yi sonraki acilista soldan saga ceviriyor hem de Arapca /
+ * uygulama icinden secilen Farsca/Arapca'yi sonraki acilista soldan saga ceviriyor hem de Arapca /
  * Ibranice telefonlu (dili Ingilizceye dusen) turistte ekrani aynaliyordu. Android'de
  * `allowRTL` varsayilan acik oldugu icin ayni ayna sorunu zaten vardi.
  *
  * Yon degisikligi yalniz yeniden yuklemeyle gecerli olur (RN `isRTL`i acilista okur).
  */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set(["fa"]);
+const RTL_LANGUAGES: ReadonlySet<string> = new Set(["fa", "ar"]);
 // Yeniden yukleme denendi ama yon degismediyse (platform yok saydiysa) dongu olmasin.
 const ATTEMPT_KEY = "rtl_reload_attempt";
 // Ayni JS oturumunda en fazla bir yeniden yukleme (acilis kontrolu ile dil secimi yarisirsa).

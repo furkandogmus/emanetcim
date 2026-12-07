@@ -5,6 +5,7 @@
   olmasi gerekir. Testler bunu yuklemez (Node'da PluralRules var).
 */
 import "@formatjs/intl-pluralrules/polyfill.js";
+import "@formatjs/intl-pluralrules/locale-data/ar.js";
 import "@formatjs/intl-pluralrules/locale-data/de.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import "@formatjs/intl-pluralrules/locale-data/fa.js";
