@@ -257,7 +257,8 @@
       "too_many_requests": "Too many requests. Try again shortly.",
       "shop_closed_at_time": "The shop is closed at the time you picked. Choose another time or place.",
       "price_changed": "The price changed. Check the updated total and confirm again.",
-      "network_maybe": "The connection dropped; your booking may have gone through. Confirming again will not create a second booking."
+      "network_maybe": "The connection dropped; your booking may have gone through. Confirming again will not create a second booking.",
+      "coupon_unavailable": "This coupon is no longer valid (it ran out or expired). Check the updated total and confirm again."
     },
     "code": {
       "prompt": "Have a discount or invite code?",

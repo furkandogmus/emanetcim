@@ -20,9 +20,8 @@ import BagSizeGuide from "@/components/guest/BagSizeGuide";
 import CheckoutWhatIsIncluded from "@/components/guest/CheckoutWhatIsIncluded";
 import { createBookingAction } from "@/actions/booking";
 import { validateReferralCodeAction } from "@/actions/referral";
-import { previewAffiliateCheckoutAction } from "@/actions/affiliate";
+import { previewCheckoutAction, type CheckoutPreview } from "@/actions/checkout-quote";
 import { clearReferralCode, readReferralCode } from "@/lib/referral-capture";
-import { applyReferralDiscount } from "@/lib/referral-discount";
 import { markBooked } from "@/lib/pwa-install";
 import {
   computeDailyBagLineTotal,
@@ -86,8 +85,6 @@ interface CheckoutClientProps {
   open247?: boolean;
   weekly?: WeeklyDay[];
   closures?: ClosureRange[];
-  /** `/r/<kod>` araci cerezi var: indirimli toplam sunucudan (`previewAffiliateCheckoutAction`). */
-  hasAffiliate?: boolean;
 }
 
 /** URL/taslaktan gelen gunleri gecerli bir araliga ceker; bugun artik olmuyorsa yarina kaydirir. */
@@ -129,7 +126,6 @@ export default function CheckoutClient({
   open247 = false,
   weekly,
   closures,
-  hasAffiliate = false,
 }: CheckoutClientProps) {
   const hours = useMemo(
     () => ({ openingTime, closingTime, open247, timeZone, weekly, closures }),
@@ -303,50 +299,76 @@ export default function CheckoutClient({
   const insuranceFee = totalPrice > 0 ? pricingRules.insuranceFeeTry : 0;
   const subtotal = totalPrice + insuranceFee;
   /*
-    Araci linkiyle gelindiyse fiyat SUNUCUDA hesaplanir (tek indirim kurali,
-    `CheckoutDiscountService`): araci indirimi davet/kupondan buyukse onlarin
-    yerine gecer. Istemci yalnizca sunucunun dondurdugunu gosterir.
+    Toplam SUNUCUDAN (`previewCheckoutAction`, mobil `checkout/quote` ile ayni
+    govde): kupon, davet ve araci indirimi tek kuralla. Rezervasyon bu toplami
+    `expectedTotal` olarak gonderir; sunucu farkli hesaplarsa yazmaz. Eskiden
+    kupon satiri hic gorunmuyordu ve dusen kupon sessizce tam fiyata donuyordu.
   */
-  const [affiliatePreview, setAffiliatePreview] = useState<
-    Awaited<ReturnType<typeof previewAffiliateCheckoutAction>>
-  >(null);
+  const [preview, setPreview] = useState<{ key: string; result: CheckoutPreview } | null>(null);
+  // `price_changed` sonrasi ayni sepet icin onizlemeyi yeniden ister.
+  const [previewNonce, setPreviewNonce] = useState(0);
   const previewKey =
-    hasAffiliate && windowOk && checkInDate && checkOutDate && bagS + bagM + bagXl > 0
-      ? JSON.stringify([shopId, bagS, bagM, bagXl, checkInDate.toISOString(), checkOutDate.toISOString(), couponCode.trim(), referralInput])
+    windowOk && checkInDate && checkOutDate && bagS + bagM + bagXl > 0
+      ? JSON.stringify([
+          shopId,
+          bagS,
+          bagM,
+          bagXl,
+          checkInDate.toISOString(),
+          checkOutDate.toISOString(),
+          couponCode.trim(),
+          couponEntered ? "" : referralInput,
+        ])
       : null;
+  const fetchPreview = (key: string) => {
+    const [, s, m, xl, ci, co, cc, rc] = JSON.parse(key) as [string, number, number, number, string, string, string, string];
+    return previewCheckoutAction({
+      shopId,
+      bagCountS: s,
+      bagCountM: m,
+      bagCountXl: xl,
+      checkInTime: new Date(ci),
+      checkOutTime: new Date(co),
+      couponCode: cc || undefined,
+      referralCode: rc || undefined,
+    });
+  };
   useEffect(() => {
     if (!previewKey) return;
     let cancelled = false;
-    const [, s, m, xl, ci, co, cc, rc] = JSON.parse(previewKey) as [string, number, number, number, string, string, string, string];
     const timer = setTimeout(() => {
-      void previewAffiliateCheckoutAction({
-        shopId,
-        bagCountS: s,
-        bagCountM: m,
-        bagCountXl: xl,
-        checkInTime: new Date(ci),
-        checkOutTime: new Date(co),
-        couponCode: cc || undefined,
-        referralCode: rc || undefined,
-      })
-        .then((res) => {
-          if (!cancelled) setAffiliatePreview(res);
+      void fetchPreview(previewKey)
+        .then((result) => {
+          if (!cancelled) setPreview({ key: previewKey, result });
         })
         .catch(() => {
-          if (!cancelled) setAffiliatePreview(null);
+          if (!cancelled) setPreview(null);
         });
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [previewKey, shopId]);
-  const serverPriced = previewKey && affiliatePreview && affiliatePreview.subtotal === subtotal ? affiliatePreview : null;
-  const affiliateDiscount = serverPriced?.discount?.kind === "affiliate" ? serverPriced.discount : null;
-
-  const referral =
-    !affiliateDiscount && referralActive && subtotal > 0 ? applyReferralDiscount(subtotal, referralPct) : null;
-  const grandTotal = affiliateDiscount ? serverPriced!.total : referral ? referral.totalPrice : subtotal;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchPreview yalnizca shopId'ye bagli
+  }, [previewKey, shopId, previewNonce]);
+  const serverPriced =
+    previewKey && preview?.key === previewKey && preview.result.ok ? preview.result : null;
+  const shownDiscount = serverPriced?.discount ?? null;
+  const affiliateDiscount = shownDiscount?.kind === "affiliate" ? shownDiscount : null;
+  const couponDiscount = shownDiscount?.kind === "coupon" ? shownDiscount : null;
+  const referralDiscount = shownDiscount?.kind === "referral" ? shownDiscount : null;
+  // Onizleme gelene kadar indirimsiz ara toplam (yaklasik) gosterilir; rezervasyon onizlemesiz gitmez.
+  const grandTotal = serverPriced ? serverPriced.total : subtotal;
+  /* Kupon alaninin altindaki acik durum: gecersiz kod tam fiyata sessizce dusmez. */
+  const couponNotice = !couponEntered || !serverPriced
+    ? null
+    : couponDiscount
+      ? { ok: true, text: t("checkoutCouponApplied") }
+      : serverPriced.codeStatus === "min_price" && serverPriced.minPrice != null
+        ? { ok: false, text: t("checkoutCouponMinPrice", { amount: formatTryCurrency(serverPriced.minPrice, locale) }) }
+        : affiliateDiscount
+          ? { ok: false, text: t("checkoutCouponNotCombinable") }
+          : { ok: false, text: t("checkoutCouponInvalid") };
   const insuranceEnabled = isInsuranceEnabled(pricingRules);
 
   const totalBags = bagS + bagM + bagXl;
@@ -377,14 +399,40 @@ export default function CheckoutClient({
     setIsProcessing(true);
     setError(null);
 
+    /*
+      Gosterilen toplam sunucu onizlemesi olmali. Onizleme henuz gelmediyse
+      simdi alinir; ekrandakinden farkliysa misafir yeni toplami gorup yeniden onaylar.
+    */
+    let quoted = serverPriced;
+    if (!quoted && previewKey) {
+      const fresh = await fetchPreview(previewKey).catch(() => null);
+      if (fresh) setPreview({ key: previewKey, result: fresh });
+      if (!fresh || !fresh.ok) {
+        setIsProcessing(false);
+        setError(errorText(fresh && !fresh.ok ? fresh.error : undefined, t("checkoutUnexpectedError")));
+        return;
+      }
+      if (Math.abs(fresh.total - grandTotal) > 0.005) {
+        setIsProcessing(false);
+        setError(errorText("Errors.priceChanged", t("checkoutUnexpectedError")));
+        return;
+      }
+      quoted = fresh;
+    }
+    if (!quoted) {
+      setIsProcessing(false);
+      setError(t("checkoutDatesInvalid", { max: pricingRules.maxStayDays }));
+      return;
+    }
+
     const result = await createBookingAction({
       shopId,
       bagCountS: bagS,
       bagCountM: bagM,
       bagCountXl: bagXl,
       unitPrice: pricePerDay,
-      totalPrice: grandTotal,
-      ...(serverPriced ? { expectedTotal: serverPriced.total } : {}),
+      totalPrice: quoted.total,
+      expectedTotal: quoted.total,
       insuranceFee,
       checkInTime: checkInDate,
       checkOutTime: checkOutDate,
@@ -420,6 +468,11 @@ export default function CheckoutClient({
       // `isLoggedIn` ilk yuklemedeki oturum; checkout sirasinda dusmus olabilir.
       setShowAuthModal(true);
       setError(null);
+    } else if (!result.success && result.code === "price_changed") {
+      // Mobil ile ayni: eski onizleme atilir, toplam yeniden sorulur, misafir yeniden onaylar.
+      setPreview(null);
+      setPreviewNonce((n) => n + 1);
+      setError(errorText(result.error, t("checkoutUnexpectedError")));
     } else if (!result.success) {
       setError(errorText(result.error, t("checkoutUnexpectedError")));
     }
@@ -747,6 +800,14 @@ export default function CheckoutClient({
                 placeholder={t("checkoutCouponPlaceholder")}
                 className="w-full bg-gray-50 border border-gray-100 p-4 rounded-2xl text-sm font-semibold uppercase"
               />
+              {couponNotice ? (
+                <p
+                  data-testid="checkout-coupon-status"
+                  className={couponNotice.ok ? "text-xs font-bold text-emerald-700" : "text-xs font-semibold text-amber-700"}
+                >
+                  {couponNotice.text}
+                </p>
+              ) : null}
             </section>
 
             <section className="flex flex-col gap-2">
@@ -820,13 +881,23 @@ export default function CheckoutClient({
                   <Money amount={insuranceFee} className="text-gray-900 font-bold" />
                 </div>
               ) : null}
-              {referral ? (
+              {couponDiscount ? (
+                <div className="flex justify-between items-center text-sm" data-testid="checkout-coupon-line">
+                  <span className="text-emerald-700 font-medium">
+                    {t("checkoutCouponLine", { code: couponDiscount.code })}
+                  </span>
+                  <span className="text-emerald-700 font-bold">
+                    −<Money amount={couponDiscount.amount} />
+                  </span>
+                </div>
+              ) : null}
+              {referralDiscount ? (
                 <div className="flex justify-between items-center text-sm">
                   <span className="text-emerald-700 font-medium">
                     {t("checkoutReferralLine", { pct: referralPct ?? 0 })}
                   </span>
                   <span className="text-emerald-700 font-bold">
-                    −<Money amount={referral.discountAmount} />
+                    −<Money amount={referralDiscount.amount} />
                   </span>
                 </div>
               ) : null}

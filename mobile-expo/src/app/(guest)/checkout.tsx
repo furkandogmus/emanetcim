@@ -131,7 +131,12 @@ export default function CheckoutScreen() {
         setQuote(null);
         void hoursQuote.refetch();
       }
-      setError(errorMessage(e, "checkout"));
+      // Kupon dustuyse genel "tutar degisti" yerine acik kupon metni.
+      const couponLost =
+        e instanceof ApiError &&
+        e.code === "price_changed" &&
+        (e.body as { reason?: string } | undefined)?.reason === "coupon_unavailable";
+      setError(couponLost ? t("checkout.errors.coupon_unavailable") : errorMessage(e, "checkout"));
     },
   });
 

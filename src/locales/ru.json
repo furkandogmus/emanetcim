@@ -770,7 +770,12 @@
     "stayDayClosed": "{date} магазин не работает; выберите другой день.",
     "shopClosedOn": "Выходной: {range}",
     "searchSubmit": "Найти",
-    "checkoutAffiliateLine": "Скидка по рекомендации ({pct}%)"
+    "checkoutAffiliateLine": "Скидка по рекомендации ({pct}%)",
+    "checkoutCouponLine": "Скидка по купону ({code})",
+    "checkoutCouponApplied": "Промокод применён.",
+    "checkoutCouponInvalid": "Этот промокод недействителен; сумма без скидки.",
+    "checkoutCouponMinPrice": "Код действует для бронирований от {amount}.",
+    "checkoutCouponNotCombinable": "Код действует, но применяется бо́льшая реферальная скидка; скидки не суммируются."
   },
   "Admin": {
     "dashboardTitle": "Центр администрирования BagajPark",
@@ -1995,7 +2000,8 @@
     "accountDeletionGuest": "Вы можете закрыть аккаунт прямо на этой странице.",
     "coordinatesRequired": "Нельзя удалить метку местоположения действующего магазина; её можно переместить.",
     "disputeWindowClosed": "Сообщить о повреждении или пропаже можно в течение 14 дней после получения багажа. Этот срок истёк; свяжитесь с нами для помощи.",
-    "checkInCapacityFull": "Вместимость точки исчерпана; багаж не принят."
+    "checkInCapacityFull": "Вместимость точки исчерпана; багаж не принят.",
+    "couponNoLongerValid": "Купон больше не действует (лимит исчерпан или срок истёк). Проверьте новую сумму и подтвердите ещё раз."
   },
   "Emails": {
     "verificationSubject": "Подтвердите e-mail",

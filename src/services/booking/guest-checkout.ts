@@ -11,14 +11,9 @@
 import type { Booking } from '@prisma/client';
 import prisma from '@/lib/db';
 import logger from '@/lib/logger';
-import { snapStayToShopHours } from '@/lib/stay-days';
-import { toDatetimeLocalValueInTimeZone } from '@/lib/datetime-local';
-import { bagCountsFitRules, computeAuthoritativeCheckoutTotals } from '@/lib/booking-server-price';
-import { getPricingRules } from '@/lib/platform-settings';
-import { moneyToNumber } from '@/lib/money';
 import { isShopBookableBy } from '@/lib/public-shop-filter';
-import { loadScheduleParts } from '@/services/ShopScheduleService';
 import { checkoutDiscountService } from '@/services/CheckoutDiscountService';
+import { priceCheckoutStay } from '@/services/booking/checkout-quote';
 import { CouponUnavailableError } from '@/services/CouponService';
 import { bookingSourceService } from '@/services/BookingSourceService';
 import { notificationService } from '@/services/NotificationService';
@@ -74,7 +69,7 @@ export type GuestCheckoutRejection =
 export type GuestCheckoutResult =
   /** `posterAttributed`: afis atfi bu rezervasyona yazildi (web cerezi silinir). */
   | { ok: true; booking: Booking; replay: boolean; posterAttributed?: boolean }
-  | { ok: false; code: GuestCheckoutRejection; totalPrice?: number };
+  | { ok: false; code: GuestCheckoutRejection; totalPrice?: number; reason?: 'coupon_unavailable' };
 
 export async function createGuestBooking(input: GuestCheckoutInput): Promise<GuestCheckoutResult> {
   const guestId = input.guest.id;
@@ -112,43 +107,14 @@ export async function createGuestBooking(input: GuestCheckoutInput): Promise<Gue
   }
 
   /*
-    Saat dukkanin saatine oturtulur (2026-11-18, mobil; 2026-12-06'dan beri web
-    de). Alis 22:00 secilip 20:00'de kapanan dukkana rezervasyon acilmaz; acilis
-    oncesi birakis acilisa cekilir. FIYAT OTURTULMUS pencereden hesaplanir:
-    kaydedilen pencere ile odenen tutar ayni pencereyi anlatmali.
+    Saat dukkanin saatine oturtulur; FIYAT OTURTULMUS pencereden. Onizleme
+    (`quoteCheckout`) ayni fonksiyonu cagirir: gosterilen ve yazilan tutar ayni.
   */
-  const schedule = (
-    await loadScheduleParts([shop.id], toDatetimeLocalValueInTimeZone(input.checkInTime).slice(0, 10))
-  ).get(shop.id);
-  const snapped = snapStayToShopHours(
-    {
-      open247: shop.open247,
-      openingTime: shop.openingTime,
-      closingTime: shop.closingTime,
-      timeZone: shop.timezone,
-      ...schedule,
-    },
-    input.checkInTime,
-    input.checkOutTime,
-  );
-  if (!snapped) return { ok: false, code: 'SHOP_CLOSED_AT_TIME' };
-  const checkInTime = snapped.checkIn;
-  const checkOutTime = snapped.checkOut;
-
-  const rules = await getPricingRules();
-  // Kirpilacak sayi (negatif, kesirli, sinir ustu) fiyatlanmaz.
-  if (!bagCountsFitRules(input, rules.maxBagsPerSlot)) {
-    return { ok: false, code: 'INVALID_INPUT' };
-  }
-  const totals = computeAuthoritativeCheckoutTotals(
-    moneyToNumber(shop.pricePerDay),
-    input.bagCountS,
-    input.bagCountM,
-    input.bagCountXl,
-    checkInTime,
-    checkOutTime,
-    rules,
-  );
+  const priced = await priceCheckoutStay(shop, input.checkInTime, input.checkOutTime, input);
+  if (!priced.ok) return { ok: false, code: priced.code };
+  const { totals } = priced.stay;
+  const checkInTime = priced.stay.checkIn;
+  const checkOutTime = priced.stay.checkOut;
 
   const posterShopId = await bookingSourceService.resolvePosterShop(input.posterShopId);
   // Bayrak kapaliysa atif kayda da yazilmaz: kapali = hic toplanmiyor.
@@ -178,7 +144,9 @@ export async function createGuestBooking(input: GuestCheckoutInput): Promise<Gue
       verilecek bir sey yok.
     */
     if (input.expectedTotal !== undefined && Math.abs(input.expectedTotal - totalPrice) > 0.005) {
-      return { ok: false, code: 'PRICE_CHANGED', totalPrice };
+      // Istenen kupon dusmusse (kota doldu, suresi bitti) sebep acikca soylenir.
+      const couponLost = !!input.couponCode && !discounts.couponCode;
+      return { ok: false, code: 'PRICE_CHANGED', totalPrice, ...(couponLost ? { reason: 'coupon_unavailable' as const } : {}) };
     }
 
     let booking: Booking;

@@ -188,7 +188,7 @@ describe("web: cerez", () => {
     m.cookie.mockImplementation((k: string) => (k === "bp_aff" ? { value: "AHMET-EV" } : undefined));
     m.claim.mockResolvedValue({ ...AFF_CLAIM, couponId: "c1" });
     const r = await createBookingAction({ ...input, expectedTotal: 250 });
-    expect(r).toEqual({ success: false, error: "Errors.priceChanged" });
+    expect(r).toEqual({ success: false, error: "Errors.priceChanged", code: "price_changed" });
     expect(m.create).not.toHaveBeenCalled();
     expect(m.release).not.toHaveBeenCalled();
   });

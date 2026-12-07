@@ -257,7 +257,8 @@
       "too_many_requests": "Zu viele Anfragen. Versuch es gleich noch einmal.",
       "shop_closed_at_time": "Der Laden ist zur gewählten Zeit geschlossen. Wähle eine andere Zeit oder einen anderen Ort.",
       "price_changed": "Der Preis hat sich geändert. Prüfe den aktuellen Gesamtbetrag und bestätige erneut.",
-      "network_maybe": "Die Verbindung wurde unterbrochen; deine Buchung ist möglicherweise schon angelegt. Erneutes Bestätigen erzeugt keine zweite Buchung."
+      "network_maybe": "Die Verbindung wurde unterbrochen; deine Buchung ist möglicherweise schon angelegt. Erneutes Bestätigen erzeugt keine zweite Buchung.",
+      "coupon_unavailable": "Dieser Gutschein ist nicht mehr gültig (aufgebraucht oder abgelaufen). Prüfe den neuen Gesamtbetrag und bestätige erneut."
     },
     "code": {
       "prompt": "Hast du einen Rabatt- oder Einladungscode?",

@@ -262,7 +262,8 @@
       "too_many_requests": "Trop de requêtes. Réessayez dans un instant.",
       "shop_closed_at_time": "Le commerce est fermé à l'heure choisie. Choisissez une autre heure ou un autre lieu.",
       "price_changed": "Le prix a changé. Vérifiez le nouveau total et confirmez à nouveau.",
-      "network_maybe": "La connexion a été interrompue ; votre réservation a peut-être été enregistrée. Confirmer à nouveau ne créera pas de deuxième réservation."
+      "network_maybe": "La connexion a été interrompue ; votre réservation a peut-être été enregistrée. Confirmer à nouveau ne créera pas de deuxième réservation.",
+      "coupon_unavailable": "Ce code promo n’est plus valable (épuisé ou expiré). Vérifiez le nouveau total et confirmez à nouveau."
     },
     "code": {
       "prompt": "Vous avez un code de réduction ou d'invitation ?",

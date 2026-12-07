@@ -770,7 +770,12 @@
     "stayDayClosed": "{date} は休業です。別の日を選んでください。",
     "shopClosedOn": "休業：{range}",
     "searchSubmit": "検索",
-    "checkoutAffiliateLine": "紹介割引（{pct}%）"
+    "checkoutAffiliateLine": "紹介割引（{pct}%）",
+    "checkoutCouponLine": "クーポン割引（{code}）",
+    "checkoutCouponApplied": "割引コードを適用しました。",
+    "checkoutCouponInvalid": "この割引コードは無効です。合計は割引なしです。",
+    "checkoutCouponMinPrice": "このコードは{amount}以上の予約に適用されます。",
+    "checkoutCouponNotCombinable": "コードは有効ですが、より大きい紹介割引が適用されます。割引は併用できません。"
   },
   "Admin": {
     "dashboardTitle": "BagajPark 管理センター",
@@ -1919,7 +1924,8 @@
     "accountDeletionGuest": "このページから直接アカウントを閉じられます。",
     "coordinatesRequired": "公開中の店舗の位置ピンは削除できません。ピンを移動してください。",
     "disputeWindowClosed": "破損・紛失の申し立ては、お荷物のお受け取りから14日以内に行えます。期間が過ぎていますので、お問い合わせください。",
-    "checkInCapacityFull": "店舗の収容数が上限に達しているため、荷物を受け取れませんでした。"
+    "checkInCapacityFull": "店舗の収容数が上限に達しているため、荷物を受け取れませんでした。",
+    "couponNoLongerValid": "このクーポンは使用できなくなりました（上限到達または期限切れ）。最新の合計金額を確認して、もう一度確定してください。"
   },
   "Emails": {
     "verificationSubject": "メールアドレスを確認してください",

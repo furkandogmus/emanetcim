@@ -158,7 +158,13 @@ export async function POST(req: NextRequest) {
   if (result.code in CHECKOUT_REJECTION_TO_HTTP) {
     const { status, error } = CHECKOUT_REJECTION_TO_HTTP[result.code as keyof typeof CHECKOUT_REJECTION_TO_HTTP];
     // Istemci yeni tutari 409 govdesinden gorur.
-    return NextResponse.json(result.code === "PRICE_CHANGED" ? { error, totalPrice: result.totalPrice } : { error }, { status });
+    return NextResponse.json(
+      // `reason: coupon_unavailable`: istenen kupon dustu; eski istemci alani yok sayar.
+      result.code === "PRICE_CHANGED"
+        ? { error, totalPrice: result.totalPrice, ...(result.reason ? { reason: result.reason } : {}) }
+        : { error },
+      { status },
+    );
   }
   const { status, error } = REJECTION_TO_HTTP[result.code as BookingRejectionCode];
   return NextResponse.json({ error }, { status });

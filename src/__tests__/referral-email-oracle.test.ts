@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * `guestEmail` parametresi yalnizca "bu e-postanin gecmis rezervasyonu var mi"
  * sorusunu disaridan sordurmaya yariyordu.
  */
-const m = vi.hoisted(() => ({ check: vi.fn(), preview: vi.fn(), auth: vi.fn(), cookie: vi.fn() }));
+const m = vi.hoisted(() => ({ check: vi.fn(), quote: vi.fn(), auth: vi.fn(), cookie: vi.fn() }));
 vi.mock("@/auth", () => ({ auth: m.auth }));
 vi.mock("@/lib/action-auth", () => ({ requireUser: vi.fn(), assertAdmin: vi.fn(), actionSession: () => m.auth() }));
 vi.mock("@/lib/revalidate-locales", () => ({ revalidatePathAllLocales: vi.fn() }));
@@ -16,22 +16,17 @@ vi.mock("@/lib/client-ip", () => ({
   getClientIpOrNull: vi.fn().mockResolvedValue("127.0.0.1"),
 }));
 vi.mock("@/services/ReferralService", () => ({ referralService: { check: m.check } }));
-vi.mock("@/services/CheckoutDiscountService", () => ({ checkoutDiscountService: { preview: m.preview } }));
-vi.mock("@/lib/db", () => ({ default: { shop: { findUnique: vi.fn().mockResolvedValue({ pricePerDay: 100 }) } } }));
-vi.mock("@/lib/platform-settings", () => ({ getPricingRules: vi.fn().mockResolvedValue({}) }));
-vi.mock("@/lib/booking-server-price", () => ({
-  computeAuthoritativeCheckoutTotals: () => ({ subtotalBeforeCoupon: 300 }),
-}));
+vi.mock("@/services/booking/checkout-quote", () => ({ quoteCheckout: m.quote }));
 vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: m.cookie })) }));
 
 import { validateReferralCodeAction } from "@/actions/referral";
-import { previewAffiliateCheckoutAction } from "@/actions/affiliate";
+import { previewCheckoutAction } from "@/actions/checkout-quote";
 
 beforeEach(() => {
   vi.clearAllMocks();
   m.auth.mockResolvedValue(null);
   m.check.mockResolvedValue({ ok: true, code: "ABCD2345", discountPct: 5 });
-  m.preview.mockResolvedValue({ affiliate: null, total: 300, discount: null });
+  m.quote.mockResolvedValue({ ok: false, code: "SHOP_NOT_FOUND" });
   m.cookie.mockReturnValue({ value: "AHMET-EV" });
 });
 
@@ -41,8 +36,8 @@ describe("e-posta kahini kapali", () => {
     expect(m.check).toHaveBeenCalledWith("ABCD2345", { userId: undefined });
   });
 
-  it("araci onizlemesi govdedeki guestEmail'i yok sayar", async () => {
-    await previewAffiliateCheckoutAction({
+  it("odeme onizlemesi govdedeki guestEmail'i yok sayar", async () => {
+    await previewCheckoutAction({
       shopId: "11111111-1111-4111-8111-111111111111",
       bagCountS: 1,
       bagCountM: 0,
@@ -51,6 +46,7 @@ describe("e-posta kahini kapali", () => {
       checkOutTime: new Date("2030-01-03T10:00:00Z"),
       guestEmail: "ada@example.com",
     });
-    expect(m.preview).toHaveBeenCalledWith(expect.objectContaining({ guest: { userId: undefined } }));
+    expect(m.quote).toHaveBeenCalledWith(expect.objectContaining({ guestId: null }));
+    expect(m.quote.mock.calls[0][0]).not.toHaveProperty("guestEmail");
   });
 });

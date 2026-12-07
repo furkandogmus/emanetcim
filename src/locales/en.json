@@ -770,7 +770,12 @@
     "stayDayClosed": "The shop is closed on {date}; please choose another day.",
     "shopClosedOn": "Closed: {range}",
     "searchSubmit": "Search",
-    "checkoutAffiliateLine": "Referral discount ({pct}%)"
+    "checkoutAffiliateLine": "Referral discount ({pct}%)",
+    "checkoutCouponLine": "Coupon discount ({code})",
+    "checkoutCouponApplied": "Discount code applied.",
+    "checkoutCouponInvalid": "This discount code is not valid; the total has no discount.",
+    "checkoutCouponMinPrice": "This code applies to bookings of at least {amount}.",
+    "checkoutCouponNotCombinable": "The code is valid, but a larger referral discount applies; discounts do not combine."
   },
   "Admin": {
     "dashboardTitle": "BagajPark Admin Center",
@@ -1996,7 +2001,8 @@
     "accountDeletionGuest": "You can close your account directly on this page.",
     "coordinatesRequired": "A live shop's location pin cannot be removed; you can move it instead.",
     "disputeWindowClosed": "Damage or loss reports can be made within 14 days after your bag is picked up. This period has ended; please contact us for help.",
-    "checkInCapacityFull": "The shop is at capacity; the bags were not checked in."
+    "checkInCapacityFull": "The shop is at capacity; the bags were not checked in.",
+    "couponNoLongerValid": "This coupon is no longer valid (it ran out or expired). Check the updated total and confirm again."
   },
   "Emails": {
     "verificationSubject": "Verify Your Email",
