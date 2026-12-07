@@ -30,6 +30,7 @@
 | `classify-inbox` | `13 5 * * *` | — | POST | Gelen kutusunu destek/toplu/otomatik ayırır |
 | `response-times` | `29 3 * * *` | — | POST | Dükkan "yanıt süresi" rozeti |
 | `bag-photo-retention` | `43 3 * * *` | — | POST | Valiz durumu fotoğrafları: teslimden / kapanan itirazdan 30 gün sonra S3 nesnesi ve satır silinir |
+| `booking-message-digest` | `1,6,…,56 * * * *` (5 dk) | — | POST | 15 dk okunmamış rezervasyon mesajı için konuşma başına tek e-posta özeti (`booking_messaging` kapalıyken boş geçer) |
 | `finance-export` | `53 2 * * *` | — | GET | Finans/mutabakat dışa aktarımı |
 
 Bu tabloyu elle değil kayıt defterinden güncelleyin (`./scripts/emit-crontab.sh`).
