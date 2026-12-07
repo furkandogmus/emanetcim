@@ -370,6 +370,13 @@ model Booking {
   source                     String?
   /// `poster` kaynaginda afisi asili dukkan (rezervasyonun dukkani olmayabilir).
   sourceShopId               String?
+  /// Misafirin pazarlama (TikTok) onayi rezervasyon aninda acikti (2026-12-07). `null` =
+  /// onay yok ya da alandan once; sunucu tarafi TikTok olayi YALNIZCA dolu iken gider.
+  marketingConsentAt         DateTime?
+  /// TikTok reklam tiklama kimligi (`ttclid`) ve pixel tarayici kimligi (`_ttp`);
+  /// yalnizca pazarlama onayiyla yazilir. Teslimdeki `CompletePayment` olayi bunlari tasir.
+  tiktokClickId              String?
+  tiktokBrowserId            String?
   /// Kapidan gelen (hesapsiz) misafirin tezgahta girilen adi. Hesapli rezervasyonda bos.
   guestName                  String?
   createdAt                  DateTime             @default(now())
