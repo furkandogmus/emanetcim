@@ -37,7 +37,7 @@ const m = vi.hoisted(() => {
     },
     seals: [],
   };
-  const tx = { booking: { updateMany: vi.fn() } };
+  const tx = { booking: { updateMany: vi.fn() }, $executeRaw: vi.fn().mockResolvedValue(1) };
   return {
     row,
     tx,

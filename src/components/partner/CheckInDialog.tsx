@@ -106,6 +106,10 @@ export default function CheckInDialog({
   const [stockEmpty, setStockEmpty] = useState(false);
   // Sunucu SHOP_CLOSED dedi: esnaf "yine de teslim al" onayini verebilir (mobil ile ayni kural).
   const [askOutsideHours, setAskOutsideHours] = useState(false);
+  // Sunucu CAPACITY_FULL dedi: valiz tezgahta, esnaf acik onayla asabilir (kayda gecer).
+  const [askOverCapacity, setAskOverCapacity] = useState(false);
+  // Verilmis onaylar sonraki denemede de gider (saat disi + kapasite birlikte olabilir).
+  const [confirmed, setConfirmed] = useState<{ outsideHours?: boolean; overCapacity?: boolean }>({});
 
   /**
    * Mühür numaralarını dükkan stoğundan ÖN DOLDUR.
@@ -164,7 +168,10 @@ export default function CheckInDialog({
   const sealsIncomplete =
     requireSeals && sealRows.length > 0 && filledSealCount !== sealRows.length;
 
-  const handleCheckIn = async (outsideHours = false) => {
+  const handleCheckIn = async (extra: { outsideHours?: boolean; overCapacity?: boolean } = {}) => {
+    const flags = { ...confirmed, ...extra };
+    setConfirmed(flags);
+    const outsideHours = flags.outsideHours === true;
     /**
      * Ayar açıkken eksik mühürle sunucuya GİTMEYİZ. Sunucu zaten reddediyor
      * ama esnafın hatayı butona bastıktan sonra öğrenmesi için sebep yok.
@@ -197,7 +204,7 @@ export default function CheckInDialog({
         preview.id,
         hasSealInput ? { sealAssignments, faultySealNumbers: faultySeals } : undefined,
         null,
-        outsideHours ? { outsideHours: true } : undefined,
+        flags.outsideHours || flags.overCapacity ? flags : undefined,
       );
       if (result.success) {
         onSuccess();
@@ -205,8 +212,12 @@ export default function CheckInDialog({
         setAskOutsideHours(true);
       } else if (result.code === "SHOP_CLOSED") {
         toast.error(tStaff("closedAskOwner"));
+      } else if (result.code === "CAPACITY_FULL" && !flags.overCapacity) {
+        setAskOutsideHours(false);
+        setAskOverCapacity(true);
       } else {
         setAskOutsideHours(false);
+        setAskOverCapacity(false);
         toast.error(errorText(result.error, t("checkInFailed")));
       }
     } catch (e) {
@@ -373,7 +384,7 @@ export default function CheckInDialog({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleCheckIn(true)}
+                    onClick={() => void handleCheckIn({ outsideHours: true })}
                     disabled={isProcessing}
                     className="rounded-2xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
                   >
@@ -385,6 +396,29 @@ export default function CheckInDialog({
                   >
                     {t("outsideHoursEditHours")}
                   </Link>
+                </div>
+              </div>
+            )}
+
+            {askOverCapacity && (
+              <div
+                role="alert"
+                className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900"
+              >
+                <p className="flex items-center gap-2 text-sm font-bold">
+                  <AlertTriangle size={16} />
+                  {t("overCapacityTitle")}
+                </p>
+                <p className="text-xs font-medium">{t("overCapacityBody")}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckIn({ overCapacity: true })}
+                    disabled={isProcessing}
+                    className="rounded-2xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    {t("overCapacityConfirm")}
+                  </button>
                 </div>
               </div>
             )}

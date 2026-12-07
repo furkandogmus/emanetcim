@@ -1,5 +1,8 @@
-import type { PaymentStatus, Role } from "@prisma/client";
+import type { PaymentStatus, Prisma, Role } from "@prisma/client";
 import prisma from "@/lib/db";
+import { writeAuditLog } from "@/lib/audit-log";
+import { withShopCapacityLock } from "@/services/booking/capacity-lock";
+import { checkCapacityReentryTx } from "@/services/booking/capacity-reentry";
 import logger from "@/lib/logger";
 import { moneyToNumber } from "@/lib/money";
 import { computeSplit } from "@/lib/platform-split";
@@ -152,6 +155,11 @@ export class PaymentService {
     actor?: PaymentActor;
     /** Sağlayıcı dışı bir tahsilatın (havale vb.) referansı. */
     externalReference?: string | null;
+    /**
+     * Cagiran (check-in) kapasite asimini esnafin acik onayiyla kabul etti:
+     * asim olaya yine yazilir ama yonetici bayragi kalkmaz (onayi check-in kaydeder).
+     */
+    capacityOverride?: boolean;
   }): Promise<LedgerResult<{ transactionId: string | null }>> {
     const log = await prisma.paymentLog.findUnique({
       where: { bookingId: params.bookingId },
@@ -255,7 +263,26 @@ export class PaymentService {
     const gross = moneyToNumber(log.amount);
     const split = computeSplit(gross, commissionRate);
 
-    await prisma.$transaction(async (tx) => {
+    /*
+      Bayat `PENDING`/`APPROVED` rezervasyon `PAID` olunca kapasite sayimina geri
+      girer; gecis dukkan kilidi altinda kapasiteyi sorar. Asimda odeme ASLA
+      dusmez (para cekildi, PSP geri cagrisi): yonetici icin bayrak yazilir.
+    */
+    let capacityExceeded: string | null = null;
+    const finalize = async (tx: Prisma.TransactionClient) => {
+      if (booking) {
+        const current = await tx.booking.findUnique({
+          where: { id: params.bookingId },
+          select: {
+            id: true, shopId: true, status: true, checkInTime: true, checkOutTime: true,
+            bagCountS: true, bagCountM: true, bagCountXl: true,
+          },
+        });
+        if (current) {
+          const reentry = await checkCapacityReentryTx(tx, current, "PAID");
+          capacityExceeded = reentry.ok ? null : reentry.message;
+        }
+      }
       await tx.paymentLog.update({
         where: { id: log.id },
         data: {
@@ -289,13 +316,31 @@ export class PaymentService {
           update: {},
         });
       }
-    });
+    };
+    if (booking) {
+      await withShopCapacityLock(booking.shopId, finalize, "markCaptured");
+    } else {
+      await prisma.$transaction(finalize);
+    }
 
     await this.audit(params.bookingId, "PAID", params.actor, {
       provider: this.provider.capabilities.id,
       transactionId,
       amount: moneyToNumber(log.amount),
+      ...(capacityExceeded ? { capacity_exceeded: true, ...(params.capacityOverride ? { over_capacity_confirmed: true } : {}) } : {}),
     });
+    if (capacityExceeded && !params.capacityOverride && booking) {
+      logger.warn({ bookingId: params.bookingId, shopId: booking.shopId }, "payment_capacity_exceeded");
+      // Yonetici denetim kaydinda `booking.capacity_exceeded_on_payment` ile suzulur.
+      writeAuditLog({
+        actorUserId: params.actor?.id ?? null,
+        actorRole: params.actor?.role ?? "SYSTEM",
+        action: "booking.capacity_exceeded_on_payment",
+        entityType: "Booking",
+        entityId: params.bookingId,
+        metadata: { shopId: booking.shopId, reason: capacityExceeded },
+      });
+    }
 
     return { ok: true, value: { transactionId } };
   }

@@ -6,6 +6,8 @@ export type PartnerCheckInErrorCode =
   | "FORBIDDEN"
   | "INVALID_STATUS"
   | "SHOP_CLOSED"
+  /* Bayat rezervasyonun teslimi kapasiteyi asiyor; esnaf `overCapacity` onayiyla gecebilir. */
+  | "CAPACITY_FULL"
   /**
    * Ödeme kanıtı yok ve tahsilat da yapılamadı.
    *

@@ -418,7 +418,8 @@
       "not_found": "Commerce introuvable.",
       "no_shop": "Aucun commerce actif n'a été trouvé pour vous.",
       "limit": "Vous pouvez ajouter jusqu'à 8 photos dans la galerie ; supprimez-en une d'abord.",
-      "INVALID_SEALS": "Le scellé coché n'appartient pas à cette réservation ; actualisez la page."
+      "INVALID_SEALS": "Le scellé coché n'appartient pas à cette réservation ; actualisez la page.",
+      "CAPACITY_FULL": "La boutique est pleine ; les bagages n’ont pas été enregistrés."
     },
     "myShop": "Mon commerce",
     "photo": "Photo du commerce",
@@ -476,7 +477,10 @@
     "olderBookings": "Réservations plus anciennes",
     "searchResults": "Résultats de recherche",
     "searchMinHint": "Saisissez au moins 2 caractères pour chercher sur toutes les dates.",
-    "searchMore": "Plus de résultats"
+    "searchMore": "Plus de résultats",
+    "overCapacityTitle": "La boutique est pleine. Enregistrer quand même ?",
+    "overCapacityBody": "Cette réservation était dépassée et ne comptait plus dans la capacité ; la boutique semble pleine. Si le client est au comptoir et qu’il reste vraiment de la place, vous pouvez quand même enregistrer ; ce sera noté comme dépassement de capacité.",
+    "overCapacityConfirm": "Enregistrer malgré la capacité"
   },
   "profile": {
     "title": "Profil",

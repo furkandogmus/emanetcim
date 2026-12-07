@@ -60,6 +60,7 @@ function toErrorKey(map: Record<string, string>, code: string): string {
 const CHECKIN_CODE_TO_KEY: Record<string, string> = {
   ...COMMON_CODE_TO_KEY,
   SHOP_CLOSED: "Errors.checkInShopClosed",
+  CAPACITY_FULL: "Errors.checkInCapacityFull",
   SEAL_REQUIRED: "Errors.sealNumbersRequired",
   SEAL_COUNT_MISMATCH: "Errors.sealCountMismatch",
   PAYMENT_REQUIRED: "Errors.checkInPaymentFailed",
@@ -256,7 +257,7 @@ export async function checkInAction(
    * Esnaf "dukkan su an kapali gorunuyor, yine de teslim al" onayini verdi.
    * Kural (kim gecersiz kilabilir, ne kaydedilir) serviste; mobil uc ile ayni.
    */
-  options?: { outsideHours?: boolean },
+  options?: { outsideHours?: boolean; overCapacity?: boolean },
 ) {
   const actor = await assertUser();
 
@@ -332,7 +333,7 @@ export async function checkInAction(
     bookingId,
     sealPayload,
     { id: actor.id, role: actor.role },
-    { outsideHours: options?.outsideHours === true },
+    { outsideHours: options?.outsideHours === true, overCapacity: options?.overCapacity === true },
   );
 
   if (result.ok) {

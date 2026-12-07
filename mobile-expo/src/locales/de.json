@@ -412,7 +412,8 @@
       "not_found": "Laden nicht gefunden.",
       "no_shop": "Wir konnten keinen aktiven Laden für dich finden.",
       "limit": "Du kannst bis zu 8 Galeriefotos hinzufügen; lösche zuerst eines.",
-      "INVALID_SEALS": "Das markierte Siegel gehört nicht zu dieser Buchung; lade die Seite neu."
+      "INVALID_SEALS": "Das markierte Siegel gehört nicht zu dieser Buchung; lade die Seite neu.",
+      "CAPACITY_FULL": "Der Laden ist voll ausgelastet; das Gepäck wurde nicht angenommen."
     },
     "myShop": "Mein Laden",
     "photo": "Ladenfoto",
@@ -466,7 +467,10 @@
     "olderBookings": "Ältere Buchungen",
     "searchResults": "Suchergebnisse",
     "searchMinHint": "Gib mindestens 2 Zeichen ein, um alle Daten zu durchsuchen.",
-    "searchMore": "Weitere Ergebnisse"
+    "searchMore": "Weitere Ergebnisse",
+    "overCapacityTitle": "Der Laden ist voll. Trotzdem annehmen?",
+    "overCapacityBody": "Diese Buchung war überfällig und zählte nicht mehr zur Kapazität; der Laden wirkt jetzt voll. Wenn der Gast am Tresen ist und wirklich Platz da ist, kannst du trotzdem annehmen; es wird als Kapazitätsüberschreitung erfasst.",
+    "overCapacityConfirm": "Trotz voller Kapazität annehmen"
   },
   "profile": {
     "title": "Profil",
