@@ -48,6 +48,8 @@ const IDENTICAL_TO_EN_OK = new Set([
   "Guest.responseTimeMinutes", // "≤{minutes} min" — Fransızcada da doğru
   "AppDiscount.appStore", // mağaza adı
   "AppDiscount.googlePlay", // mağaza adı
+  "BookingMessages.charCount", // "{count}/{max}" — yalnız yer tutucu
+  "BookingMessages.senderAdmin", // "BagajPark Support" — Almancada da ürün adı
 ]);
 
 /** İstasyon/semt arama sorguları: yer adı, çevrilmez. */
