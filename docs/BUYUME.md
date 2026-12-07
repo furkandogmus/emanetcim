@@ -94,6 +94,47 @@ Anahtar kelimeler: "luggage storage istanbul", "left luggage istanbul", "bag sto
 - Video üretimi: 9:16, 15–30 sn, TR altyazı + EN versiyon.
 - Lansmandan 4–6 hafta sonra trafik kampanyası (hedef: İstanbul'a seyahat ilgisi, EN + TR kreatif ayrı).
 
+## 5.1 TikTok reklam ölçümü (2026-12-07, kod hazır, kapalı)
+
+Web için TikTok Pixel + sunucu tarafı Events API. Dört şart birden: `tiktok_tracking`
+bayrağı açık, pixel kimliği ve Events API anahtarı dolu, ziyaretçi çerez şeridinde
+**pazarlama** kutusunu işaretlemiş. Biri eksikse ne script yüklenir ne istek gider.
+Mobil uygulama SDK'sı kapsam dışı.
+
+| Olay | Nerede | Kaynak |
+|---|---|---|
+| `ViewContent` | dükkan detayı | tarayıcı |
+| `Search` | arama sonucu geldiğinde | tarayıcı |
+| `InitiateCheckout` | ödeme ekranı açılınca | tarayıcı |
+| `CompleteRegistration` | e-postayla misafir kaydı (Google/Apple girişi sayılmaz) | tarayıcı |
+| `PlaceAnOrder` | rezervasyon yazılınca (`value` = toplam, TRY, `content_id` = dükkan) | tarayıcı + sunucu, aynı `event_id` (`place-order-<bookingId>`) |
+| `CompletePayment` | esnaf teslim edince (ödeme tezgahta); zorla teslimde yok | yalnızca sunucu |
+
+Onay modeli: eski `bagajpark-cookie-consent` (`all`/`essential`) analitik demek, `all`
+pazarlama onayı **sayılmaz** (KVKK yurt dışı aktarımda açık rıza). Pazarlama ayrı anahtarda
+(`bagajpark-marketing-consent` = `granted`/`denied`) ve sunucunun okuduğu `bp_mkt=1`
+çerezinde. Şeridin pazarlama kutusu yalnızca bayrak açık ve pixel yapılandırılmışken görünür;
+açıldığında eski seçimi olanlara şerit bir kez daha çıkar. Onay altbilgideki "Çerez
+tercihleri" ile geri alınır. `ttclid` ve `_ttp` yalnızca onayla rezervasyona yazılır.
+E-posta (kırpılmış, küçük harf), telefon (E.164) ve kullanıcı kimliği SHA-256 ile gider.
+
+**Açma sırası (sahip):**
+
+1. TikTok Ads Manager → Events Manager → Web → pixel oluştur (manuel kurulum). Pixel kimliğini al.
+2. Aynı pixel'de Settings → Events API → **Generate access token**.
+3. SSM'ye yaz (`ops/SECRETS.md` akışı): `TIKTOK_PIXEL_ID`, `TIKTOK_EVENTS_ACCESS_TOKEN` ve
+   Test Events sekmesindeki `TIKTOK_TEST_EVENT_CODE`. GitHub → Settings → Variables'a
+   `NEXT_PUBLIC_TIKTOK_PIXEL_ID` (aynı pixel kimliği). Deploy et (yeni imaj gerekir).
+4. `/admin/feature-flags` → `tiktok_tracking` aç. Değişiklik sunucu olaylarına ~1 dk'da,
+   önbellekli sayfalardaki pixel'e en geç ~5 dk'da yansır (bayrak 60 sn önbellek, sayfa ISR).
+5. Pazarlama kutusunu işaretleyip bir dükkânı açın, rezervasyon yapın; Test Events'te
+   `PlaceAnOrder` tarayıcı ve sunucudan **tek** olay olarak görünmeli. Teslimden sonra `CompletePayment`.
+6. Doğrulanınca `TIKTOK_TEST_EVENT_CODE`'u SSM'den silip render/deploy edin; yoksa gerçek
+   olaylar test sekmesine düşer.
+
+Kapatmak için yalnızca bayrağı kapatın (redeploy gerekmez). Açık sekmede yüklenmiş pixel
+sayfa yenilenene kadar durur; sunucu olayları ~1 dk içinde kesilir.
+
 ## 6. Ücretsiz/PR kanalları (ilk 30 gün)
 - TripAdvisor forum + Reddit r/istanbul "where to store luggage" başlıklarında **bilgilendirici** yanıtlar (spam değil; tek link, şehir landing'ine).
 - Ekşi Sözlük "bagaj emanet" başlığı; Webrazzi/StartupCentrum lansman haberi pitch'i.

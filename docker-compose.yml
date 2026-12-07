@@ -169,6 +169,12 @@ services:
       WALLET_GOOGLE_ISSUER_ID: ${WALLET_GOOGLE_ISSUER_ID:-}
       WALLET_GOOGLE_SA_EMAIL: ${WALLET_GOOGLE_SA_EMAIL:-}
       WALLET_GOOGLE_SA_KEY_B64: ${WALLET_GOOGLE_SA_KEY_B64:-}
+      # TikTok Events API (src/lib/tiktok-events-api.ts). Ikisi de doluysa ve
+      # `tiktok_tracking` bayragi aciksa, pazarlama onayli rezervasyonlar gider.
+      # TEST_EVENT_CODE yalnizca Events Manager dogrulamasi icin; sonra silinir.
+      TIKTOK_EVENTS_ACCESS_TOKEN: ${TIKTOK_EVENTS_ACCESS_TOKEN:-}
+      TIKTOK_PIXEL_ID: ${TIKTOK_PIXEL_ID:-}
+      TIKTOK_TEST_EVENT_CODE: ${TIKTOK_TEST_EVENT_CODE:-}
       # Dukkan fotograflari (src/lib/storage). Anahtarlar bos kalabilir: o zaman
       # EC2 rolu kullanilir. Bu satirlar yokken SSM'deki deger konteynere
       # ulasmiyor, web'deki fotograf dugmesi gizli kaliyordu (2026-10-18).
