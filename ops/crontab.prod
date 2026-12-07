@@ -75,7 +75,15 @@
 
 # Rezervasyon mesajı 15 dakikadır okunmamışsa alıcıya konuşma başına tek e-posta özeti gönderir.
 # Calismazsa: Push'u kapalı ya da uygulaması olmayan alıcı mesajı hiç görmez; misafir dükkanın sorusuna yanıt vermeden bırakma saati gelir. `booking_messaging` kapalıyken iş bir şey yapmadan başarılı döner.
+# NOT: enforced=false -- gecikmesi saglik kontrolunu DEGRADED yapmaz.
+#       Cron kurulduktan sonra registry.ts icinde true yapin.
 1,6,11,16,21,26,31,36,41,46,51,56 * * * * /opt/emanetci/scripts/call-internal-job.sh --job booking-message-digest --method POST >> /opt/emanetci/logs/bagajpark-booking-message-digest.log 2>&1
+
+# Yazma penceresi kapanalı 2 yıl olan rezervasyon konuşmalarını (mesaj, çeviri, okuma durumu, şikâyet) siler.
+# Calismazsa: Mesajlar gizlilik metninde vaat edilen 2 yıldan uzun saklanır (KVKK). Acil değil; iş geri gelince birikmiş olanları siler.
+# NOT: enforced=false -- gecikmesi saglik kontrolunu DEGRADED yapmaz.
+#       Cron kurulduktan sonra registry.ts icinde true yapin.
+53 3 * * * /opt/emanetci/scripts/call-internal-job.sh --job booking-message-retention --method POST >> /opt/emanetci/logs/bagajpark-booking-message-retention.log 2>&1
 
 # Finans/mutabakat verisini dışa aktarır.
 # Calismazsa: Mutabakat elle yapılmak zorunda kalır.

@@ -202,6 +202,12 @@ describe("kayıt defteri tanımları tutarlı", () => {
     // Bir isi enforced=false'a almak, gecikmesinin saglik kontrolunu DEGRADED
     // YAPMAMASI demektir; yani bir isi sessizce izlenemez hale getirir.
     // Bu liste kisalirsa sebebi commit govdesinde yazili olmali.
-    expect(enforcedJobs().length).toBe(JOB_REGISTRY.length);
+    //
+    // Bekleyenler: yeni eklenen ve sunucuda crontab'i HENUZ kurulmamis isler
+    // (`enforced` dokumani). Kurulunca listeden cikar ve registry'de true olur.
+    const PENDING_CRON_INSTALL = ["booking-message-digest", "booking-message-retention"];
+    expect(enforcedJobs().map((j) => j.name).sort()).toEqual(
+      JOB_REGISTRY.map((j) => j.name).filter((n) => !PENDING_CRON_INSTALL.includes(n)).sort(),
+    );
   });
 });
