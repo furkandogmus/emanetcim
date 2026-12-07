@@ -89,6 +89,11 @@ export async function unregisterPush(bearer?: string | DetachedSession): Promise
  */
 export function openFromNotification(response: Notifications.NotificationResponse, role: Role | null) {
   const data = response.notification.request.content.data;
+  if (data?.kind === "booking_message") {
+    const target = bookingMessageTarget(data, role);
+    if (target) router.push(target);
+    return;
+  }
   if (role === "ADMIN") {
     const path = adminPathFromPush(data);
     if (path) router.push(path);
@@ -97,6 +102,26 @@ export function openFromNotification(response: Notifications.NotificationRespons
   const bookingId = data?.bookingId;
   if (typeof bookingId !== "string" || !role) return;
   router.push(role === "PARTNER" ? `/partner/${bookingId}` : `/bookings/${bookingId}`);
+}
+
+/**
+ * Rezervasyon mesaji (`extraData: { kind: "booking_message", audience, bookingId }`): hedef
+ * ROLE gore degil `audience`a gore secilir. Dukkan personelinin rolu GUEST; role gore
+ * yonlendirme ona misafir ekranini acardi. Rol yalniz hedef alana girilebilir mi diye bakilir:
+ * misafir alani yalniz GUEST'e, esnaf alani PARTNER'a ve personele (GUEST) acik; yoneticinin
+ * ikisine de yolu yok.
+ */
+export function bookingMessageTarget(
+  data: Record<string, unknown> | undefined,
+  role: Role | null,
+): { pathname: "/bookings/chat" | "/partner/chat"; params: { id: string } } | null {
+  const bookingId = data?.bookingId;
+  if (typeof bookingId !== "string" || !UUID.test(bookingId) || !role) return null;
+  if (data?.audience === "guest" && role === "GUEST") return { pathname: "/bookings/chat", params: { id: bookingId } };
+  if (data?.audience === "partner" && (role === "PARTNER" || role === "GUEST")) {
+    return { pathname: "/partner/chat", params: { id: bookingId } };
+  }
+  return null;
 }
 
 /**
