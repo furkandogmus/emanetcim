@@ -30,10 +30,30 @@ const PAUSE_AFTER_DENIED_MS = 10 * 60_000;
 let pausedUntil = 0;
 let deniedLogged = false;
 
+/**
+ * Aylik karakter butcesi (`TRANSLATE_MONTHLY_CHAR_BUDGET`, varsayilan 400.000: ucretsiz
+ * kotanin altinda). Asilinca saglayici cagrilmaz, orijinal gosterilir; ayda bir kez loglanir.
+ */
+export const DEFAULT_TRANSLATE_MONTHLY_CHAR_BUDGET = 400_000;
+export function translateMonthlyCharBudget(): number {
+  const n = Number(process.env.TRANSLATE_MONTHLY_CHAR_BUDGET);
+  return Number.isFinite(n) && n >= 0 && process.env.TRANSLATE_MONTHLY_CHAR_BUDGET?.trim() ? Math.floor(n) : DEFAULT_TRANSLATE_MONTHLY_CHAR_BUDGET;
+}
+/** Her yoklamada toplama sorgusu atilmasin: ay toplami 60 sn bellekte, yazdikca artirilir. */
+const USAGE_TTL_MS = 60_000;
+let usage: { month: string; chars: number; at: number } | null = null;
+let budgetLoggedMonth: string | null = null;
+
+function monthKey(now: Date): string {
+  return now.toISOString().slice(0, 7);
+}
+
 /** Yalnizca test icindir. */
 export function __resetTranslationPause(): void {
   pausedUntil = 0;
   deniedLogged = false;
+  usage = null;
+  budgetLoggedMonth = null;
 }
 
 /** Saglayicinin faturaladigi birim: girdi karakteri (kod noktasi). */
@@ -62,6 +82,18 @@ export class BookingMessageTranslationService {
     // En yeniler once: uzun bir konusmanin ilk acilisinda kesilen kisim eski mesajlardir.
     const missing = candidates.filter((m) => !out.has(m.id)).slice(-GOOGLE_TRANSLATE_MAX_ITEMS);
     if (missing.length === 0) return out;
+
+    const month = monthKey(now);
+    const needed = missing.reduce((n, m) => n + billableChars(m.body), 0);
+    const used = await this.monthChars(now);
+    const budget = translateMonthlyCharBudget();
+    if (used + needed > budget) {
+      if (budgetLoggedMonth !== month) {
+        budgetLoggedMonth = month;
+        logger.error({ used, needed, budget, month }, "booking_message_translate_budget_exhausted: ay sonuna kadar orijinal gosteriliyor");
+      }
+      return out;
+    }
 
     let results;
     try {
@@ -93,6 +125,7 @@ export class BookingMessageTranslationService {
     }));
     // Es zamanli iki okuyucu ayni cifti yazabilir; benzersiz anahtar ikinciyi yutar.
     await prisma.bookingMessageTranslation.createMany({ data: rows, skipDuplicates: true });
+    if (usage?.month === month) usage.chars += needed;
 
     // Algilanan dil kaydedilir: hedefle ayni ciktiysa sonraki okumalar saglayiciya hic gitmez.
     const byDetected = new Map<string, string[]>();
@@ -114,15 +147,28 @@ export class BookingMessageTranslationService {
     return out;
   }
 
-  /** Yonetici ekrani: bu ay ve gecen ay saglayiciya gonderilen karakter. */
-  async monthlyUsage(now = new Date()): Promise<{ thisMonth: number; lastMonth: number; monthStart: string }> {
+  private async monthChars(now: Date): Promise<number> {
+    const month = monthKey(now);
+    if (usage && usage.month === month && Date.now() - usage.at < USAGE_TTL_MS) return usage.chars;
+    const { thisMonth } = await this.monthlyUsage(now);
+    usage = { month, chars: thisMonth, at: Date.now() };
+    return thisMonth;
+  }
+
+  /** Yonetici ekrani: bu ay ve gecen ay saglayiciya gonderilen karakter, aylik butce. */
+  async monthlyUsage(now = new Date()): Promise<{ thisMonth: number; lastMonth: number; monthStart: string; budget: number }> {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     const [cur, last] = await Promise.all([
       prisma.bookingMessageTranslation.aggregate({ _sum: { chars: true }, where: { createdAt: { gte: start }, provider: { not: "noop" } } }),
       prisma.bookingMessageTranslation.aggregate({ _sum: { chars: true }, where: { createdAt: { gte: prev, lt: start }, provider: { not: "noop" } } }),
     ]);
-    return { thisMonth: cur._sum.chars ?? 0, lastMonth: last._sum.chars ?? 0, monthStart: start.toISOString() };
+    return {
+      thisMonth: cur._sum.chars ?? 0,
+      lastMonth: last._sum.chars ?? 0,
+      monthStart: start.toISOString(),
+      budget: translateMonthlyCharBudget(),
+    };
   }
 }
 

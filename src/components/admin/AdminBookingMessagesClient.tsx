@@ -8,7 +8,7 @@ import { moderateBookingMessageAction } from "@/actions/booking-messages";
 import { formatInstant } from "@/lib/format-datetime";
 import type { AdminMessageRow } from "@/services/BookingMessageService";
 
-type Usage = { thisMonth: number; lastMonth: number; monthStart: string };
+type Usage = { thisMonth: number; lastMonth: number; monthStart: string; budget: number };
 
 export default function AdminBookingMessagesClient({
   filter,
@@ -55,6 +55,9 @@ export default function AdminBookingMessagesClient({
           </h2>
           <p className="mt-2 text-sm">{t("usageThisMonth", { chars: num.format(usage.thisMonth) })}</p>
           <p className="text-sm text-gray-500">{t("usageLastMonth", { chars: num.format(usage.lastMonth) })}</p>
+          <p className={`text-sm ${usage.thisMonth >= usage.budget ? "font-bold text-red-700" : "text-gray-500"}`}>
+            {t("usageBudget", { chars: num.format(usage.budget) })}
+          </p>
         </section>
 
         <nav className="flex gap-2">
