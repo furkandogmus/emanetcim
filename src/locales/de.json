@@ -1564,7 +1564,8 @@
     "paymentsNote": "Karten über service provider (sicher). Kein Bargeld. Wallets (Apple/Google Pay, PayPal) mit service provider geplant.",
     "securityNote": "Reservierungen und persönliche Daten sind durch SSL geschützt.",
     "sitemap": "Sitemap-Übersicht",
-    "legalNavLabel": "Rechtliche Links"
+    "legalNavLabel": "Rechtliche Links",
+    "cookiePreferences": "Cookie-Einstellungen"
   },
   "Contact": {
     "title": "Kontaktieren Sie uns",
@@ -1591,7 +1592,7 @@
   "KVKK": {
     "badge": "VERTRAUEN",
     "title": "Datenschutzhinweis",
-    "lastUpdated": "03.04.2024",
+    "lastUpdated": "07.12.2026",
     "importantSummary": "Ihre Daten sind sicher.",
     "q1": "1. Datenverantwortlicher",
     "entityLabelTradeName": "Marke",
@@ -1603,11 +1604,11 @@
     "entityLabelKep": "KEP-Adresse",
     "entityLabelEmail": "E-Mail für Anfragen",
     "q2": "2. Zwecke",
-    "a2": "Leistungserbringung und rechtliche Verpflichtungen.",
+    "a2": "Leistungserbringung und rechtliche Verpflichtungen. Mit Ihrer ausdrücklichen Einwilligung: Messung der Werbewirkung (TikTok).",
     "q3": "3. Überweisungen",
-    "a3": "Nur service provider und juristische Personen.",
+    "a3": "Nur service provider und juristische Personen. Mit Ihrer ausdrücklichen Einwilligung an TikTok (Ausland) zur Anzeigenmessung. Diese Übermittlung beruht nach Art. 9 KVKK auf Ihrer ausdrücklichen Einwilligung, die Sie jederzeit über „Cookie-Einstellungen“ in der Fußzeile widerrufen können.",
     "q4": "4. Sammlung",
-    "a4": "Digitale Formulare und Cookies.",
+    "a4": "Digitale Formulare und Cookies. Marketing-Cookies (TikTok Pixel) nur mit Ihrer ausdrücklichen Einwilligung.",
     "q5": "5. Rechte",
     "a5": "Nach Artikel 11 des türkischen Datenschutzgesetzes (KVKK) haben Sie das Recht zu erfahren, ob Ihre Daten verarbeitet werden, und deren Berichtigung oder Löschung zu verlangen. Ihre Anfragen können Sie an {email} senden.",
     "contactTitle": "Kontakt zu Ihren Datenrechten",
@@ -1632,7 +1633,7 @@
   },
   "Privacy": {
     "title": "Datenschutzrichtlinie",
-    "lastUpdated": "23.11.2026",
+    "lastUpdated": "07.12.2026",
     "commitmentTitle": "Datenschutzverpflichtung",
     "commitmentBody": "Ihre Daten werden verschlüsselt.",
     "q1": "Datenerfassung",
@@ -1640,9 +1641,9 @@
     "q2": "Verwendung",
     "a2": "Reservierungen und Sicherheit. Zu Supportzwecken können unsere Administratoren Ihr Konto einsehen; jeder solche Zugriff wird protokolliert.",
     "q3": "Kekse",
-    "a3": "Erfahrungssteigerung. Die mobile App erzeugt bei der Installation eine zufällige App-ID, um die Zahl der Nutzer zu zählen; Werbe-IDs oder Hardware-Kennungen werden nicht verwendet.",
+    "a3": "Erfahrungssteigerung. Die mobile App erzeugt bei der Installation eine zufällige App-ID, um die Zahl der Nutzer zu zählen; Werbe-IDs oder Hardware-Kennungen werden nicht verwendet. Wenn Sie im Cookie-Banner zusätzlich Marketing-Cookies erlauben, wird das TikTok Pixel geladen und Seiten- und Buchungsereignisse samt Browser- und Anzeigenklick-Kennungen werden zur Anzeigenmessung an TikTok gesendet. Sie können diese Einwilligung jederzeit über den Link „Cookie-Einstellungen“ in der Fußzeile widerrufen.",
     "q4": "Teilen",
-    "a4": "Kein Teilen außer service provider.",
+    "a4": "Kein Teilen außer service provider. Wenn Sie in Marketing eingewilligt haben, werden Buchungsereignisse, IP-Adresse, Browserinformationen sowie per SHA-256 gehashte E-Mail, Telefonnummer und Nutzer-ID zur Anzeigenmessung mit TikTok (TikTok Technology Limited und Konzerngesellschaften) geteilt. Diese Daten werden an Server im Ausland übermittelt; die Übermittlung beruht auf Ihrer ausdrücklichen Einwilligung.",
     "q5": "Zurückbehaltung",
     "a5": "Dauer der Mitgliedschaft.",
     "q6": "Sicherheit",
@@ -1732,7 +1733,9 @@
     "essentialOnly": "Nur unbedingt erforderlich",
     "linksIntro": "Erfahren Sie mehr:",
     "privacy": "Privatsphäre",
-    "kvkk": "DSGVO"
+    "kvkk": "DSGVO",
+    "marketingLabel": "Ich erlaube TikTok-Marketing-Cookies: Besuchs- und Buchungsereignisse werden zur Anzeigenmessung an TikTok (außerhalb der Türkei) übermittelt. Freiwillig.",
+    "acceptSelected": "Akzeptieren"
   },
   "Insurance": {
     "title": "Gepäckschutz",

@@ -9,6 +9,12 @@ import { useSession } from "next-auth/react";
 import { usePathname } from "@/i18n/routing";
 import BrandMark from "@/components/common/BrandMark";
 import FooterStoreBadges from "@/components/app-promo/FooterStoreBadges";
+import { OPEN_COOKIE_CONSENT_EVENT } from "@/components/CookieConsent";
+
+/** Cerez seridini yeniden acar: verilen onay (pazarlama dahil) geri alinabilmeli. */
+function openCookiePreferences() {
+  window.dispatchEvent(new Event(OPEN_COOKIE_CONSENT_EVENT));
+}
 
 /**
  * Uygulama yüzeyleri: giriş/kayıt, panel, arama, ödeme, rezervasyon, hesap.
@@ -95,6 +101,9 @@ export default function Footer() {
             <Link href="/terms" className="transition-colors hover:text-orange-600">{t("terms")}</Link>
             <Link href="/privacy" className="transition-colors hover:text-orange-600">{t("privacy")}</Link>
             <Link href="/contact" className="transition-colors hover:text-orange-600">{t("contact")}</Link>
+            <button type="button" onClick={openCookiePreferences} className="py-1.5 -my-1.5 transition-colors hover:text-orange-600">
+              {t("cookiePreferences")}
+            </button>
           </nav>
         </div>
       </footer>
@@ -240,6 +249,11 @@ export default function Footer() {
                 <Link href="/kvkk" className="hover:text-orange-600 transition-colors">
                   {t("kvkk")}
                 </Link>
+              </li>
+              <li>
+                <button type="button" onClick={openCookiePreferences} className="hover:text-orange-600 transition-colors">
+                  {t("cookiePreferences")}
+                </button>
               </li>
               <li>
                 <a href="/sitemap.xml" className="hover:text-orange-600 transition-colors">

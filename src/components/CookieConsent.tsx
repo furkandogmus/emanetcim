@@ -6,16 +6,27 @@ import { Link } from "@/i18n/routing";
 import { usePathname } from "next/navigation";
 import { Cookie } from "lucide-react";
 import { COOKIE_CONSENT_STORAGE_KEY } from "@/lib/cookie-consent-storage-key";
+import {
+  persistMarketingConsent,
+  readMarketingConsent,
+  tiktokPixelIdFromEnv,
+} from "@/lib/marketing-consent";
 
 export { COOKIE_CONSENT_STORAGE_KEY };
 
 export type CookieConsentScope = "all" | "essential";
 
+/** Altbilgideki "Cerez tercihleri" seridi yeniden acar (onay geri alinabilmeli). */
+export const OPEN_COOKIE_CONSENT_EVENT = "bagajpark:cookie-consent-open";
+
 declare global {
   interface WindowEventMap {
-    "bagajpark:cookie-consent": CustomEvent<{ scope: CookieConsentScope }>;
+    "bagajpark:cookie-consent": CustomEvent<{ scope: CookieConsentScope; marketing: boolean }>;
+    "bagajpark:cookie-consent-open": Event;
   }
 }
+
+const PIXEL_CONFIGURED = tiktokPixelIdFromEnv(process.env.NEXT_PUBLIC_TIKTOK_PIXEL_ID) !== null;
 
 /**
  * Serit gorunurken govdenin altinda ayrilacak alani bildiren CSS degiskeni.
@@ -23,35 +34,57 @@ declare global {
  */
 const CONSENT_HEIGHT_VAR = "--consent-h";
 
-export default function CookieConsent() {
+/**
+ * `tiktokEnabled`: sunucunun okudugu `tiktok_tracking` bayragi. Pazarlama secenegi
+ * yalnizca bayrak acik VE pixel yapilandirilmisken gorunur: kullanilmayan bir aktarim
+ * icin riza istenmez. Eski `all`/`essential` secimini yapmis ziyaretci serit ancak
+ * TikTok acilinca bir kez daha gorur (pazarlama karari henuz yok).
+ */
+export default function CookieConsent({ tiktokEnabled = false }: { tiktokEnabled?: boolean }) {
+  const marketingEnabled = tiktokEnabled && PIXEL_CONFIGURED;
   const t = useTranslations("CookieConsent");
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const [forced, setForced] = useState(false);
+  // Varsayilan ISARETSIZ: acik riza onceden isaretlenmis kutuyla alinmaz.
+  const [marketing, setMarketing] = useState(false);
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
       try {
         const v = localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY);
-        const show = v !== "all" && v !== "essential";
-        if (show) setVisible(true);
+        const analyticsDecided = v === "all" || v === "essential";
+        const marketingDecided = !marketingEnabled || readMarketingConsent() !== null;
+        if (!analyticsDecided || !marketingDecided) setVisible(true);
       } catch {
         setVisible(true);
       }
     });
-  }, []);
+    const open = () => {
+      setMarketing(readMarketingConsent() === "granted");
+      setForced(true);
+      setVisible(true);
+    };
+    window.addEventListener(OPEN_COOKIE_CONSENT_EVENT, open);
+    return () => window.removeEventListener(OPEN_COOKIE_CONSENT_EVENT, open);
+  }, [marketingEnabled]);
 
-  const persist = useCallback((scope: CookieConsentScope) => {
+  const persist = useCallback((scope: CookieConsentScope, marketingChoice: boolean) => {
     try {
       localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, scope);
     } catch {
       /* storage unavailable */
     }
+    // "Sadece zorunlu" pazarlamayi da reddeder; kutu yalnizca kabulle birlikte gecer.
+    const granted = marketingEnabled && scope === "all" && marketingChoice;
+    if (marketingEnabled) persistMarketingConsent(granted);
     setVisible(false);
+    setForced(false);
     window.dispatchEvent(
-      new CustomEvent("bagajpark:cookie-consent", { detail: { scope } }),
+      new CustomEvent("bagajpark:cookie-consent", { detail: { scope, marketing: granted } }),
     );
-  }, []);
+  }, [marketingEnabled]);
 
   const p = pathname ?? "";
   const hideOnCriticalFlow =
@@ -61,7 +94,8 @@ export default function CookieConsent() {
     p.includes("/register") ||
     p.includes("/auth/");
 
-  const shown = visible && !hideOnCriticalFlow;
+  // Kullanici tercihleri kendisi actiysa kritik akista da gosterilir.
+  const shown = visible && (forced || !hideOnCriticalFlow);
 
   /**
    * SERIDIN YUKSEKLIGINI GOVDEYE REZERVE ET.
@@ -161,6 +195,18 @@ export default function CookieConsent() {
                 {t("kvkk")}
               </Link>
             </p>
+            {marketingEnabled && (
+              <label className="mt-3 flex items-start gap-2 text-xs text-gray-700">
+                <input
+                  type="checkbox"
+                  data-testid="cookie-consent-marketing"
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                />
+                <span>{t("marketingLabel")}</span>
+              </label>
+            )}
           </div>
         </div>
         {/*
@@ -174,7 +220,7 @@ export default function CookieConsent() {
             type="button"
             data-testid="cookie-consent-essential"
             className="flex-1 sm:flex-none rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
-            onClick={() => persist("essential")}
+            onClick={() => persist("essential", false)}
           >
             {t("essentialOnly")}
           </button>
@@ -182,9 +228,9 @@ export default function CookieConsent() {
             type="button"
             data-testid="cookie-consent-accept"
             className="flex-1 sm:flex-none rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700"
-            onClick={() => persist("all")}
+            onClick={() => persist("all", marketing)}
           >
-            {t("acceptAll")}
+            {marketingEnabled ? t("acceptSelected") : t("acceptAll")}
           </button>
         </div>
       </div>

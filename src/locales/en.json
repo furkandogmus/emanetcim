@@ -1615,7 +1615,8 @@
     "paymentsNote": "Cards via service provider (secure). Cash not accepted. Wallets (Apple/Google Pay, PayPal) planned with service provider.",
     "sitemap": "Sitemap",
     "securityNote": "Reservations and personal data are protected with SSL.",
-    "legalNavLabel": "Legal links"
+    "legalNavLabel": "Legal links",
+    "cookiePreferences": "Cookie preferences"
   },
   "PartnerPromo": {
     "badge": "Launch Special",
@@ -1650,7 +1651,7 @@
   "KVKK": {
     "badge": "TRUST",
     "title": "Privacy Notice",
-    "lastUpdated": "03.04.2024",
+    "lastUpdated": "07.12.2026",
     "importantSummary": "Your data is safe.",
     "q1": "1. Data Controller",
     "entityLabelTradeName": "Brand",
@@ -1662,11 +1663,11 @@
     "entityLabelKep": "Registered e-mail (KEP)",
     "entityLabelEmail": "Request e-mail",
     "q2": "2. Purposes",
-    "a2": "Service performance and legal obligations.",
+    "a2": "Service performance and legal obligations. With your explicit consent, measuring advertising performance (TikTok).",
     "q3": "3. Transfers",
-    "a3": "Only service provider and legal entities.",
+    "a3": "Only service provider and legal entities. With your explicit consent, to TikTok (abroad) for ad measurement. This transfer is based on your explicit consent under Article 9 of the KVKK, which you can withdraw at any time via “Cookie preferences” in the footer.",
     "q4": "4. Collection",
-    "a4": "Digital forms and cookies.",
+    "a4": "Digital forms and cookies. Marketing cookies (TikTok Pixel) only with your explicit consent.",
     "q5": "5. Rights",
     "a5": "Under Article 11 of the Turkish Personal Data Protection Law (KVKK), you have the right to learn whether your data is processed, to request its correction and to request its deletion. You can send your requests to {email}.",
     "contactTitle": "Contact us about your data rights",
@@ -1691,7 +1692,7 @@
   },
   "Privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "November 23, 2026",
+    "lastUpdated": "December 7, 2026",
     "commitmentTitle": "Our Privacy Commitment",
     "commitmentBody": "At BagajPark, the security of our users' personal data is our top priority. Your data is protected using modern encryption standards and processes compliant with GDPR and local regulations.",
     "q1": "What Data Do We Collect?",
@@ -1699,9 +1700,9 @@
     "q2": "How is Your Data Used?",
     "a2": "Collected data is used solely to process your bookings, ensure security, manage communication with shop owners, and fulfill our legal obligations. For support purposes, our administrators may view your account on your behalf; every such access is logged.",
     "q3": "Cookies and Tracking",
-    "a3": "We use cookies and similar technologies to improve your experience, keep your session secure, and analyze usage statistics. The mobile app creates a random app ID on installation to count how many people use it; no advertising ID or device hardware ID is used.",
+    "a3": "We use cookies and similar technologies to improve your experience, keep your session secure, and analyze usage statistics. The mobile app creates a random app ID on installation to count how many people use it; no advertising ID or device hardware ID is used. If you also allow marketing cookies in the cookie banner, the TikTok Pixel is loaded and page and booking events, together with browser and ad-click identifiers, are sent to TikTok for ad measurement. You can withdraw this consent at any time with the “Cookie preferences” link in the footer.",
     "q4": "Data Sharing and Third Parties",
-    "a4": "Your data is never shared or sold to third parties, except for our business partners essential for service delivery (service provider, map services) and legal authorities.",
+    "a4": "Your data is never shared or sold to third parties, except for our business partners essential for service delivery (service provider, map services) and legal authorities. If you gave marketing consent, booking events, IP address, browser information and SHA-256 hashed email, phone and user ID are shared with TikTok (TikTok Technology Limited and its group companies) for ad measurement. This data is transferred to servers abroad; the transfer is based on your explicit consent.",
     "q5": "Data Retention",
     "a5": "Personal data is maintained as long as your membership is active or for required legal retention periods. When you close your account, your data is anonymized or deleted.",
     "q6": "Security Measures",
@@ -1809,7 +1810,9 @@
     "essentialOnly": "Essential only",
     "linksIntro": "Learn more:",
     "privacy": "Privacy",
-    "kvkk": "GDPR"
+    "kvkk": "GDPR",
+    "marketingLabel": "I allow TikTok marketing cookies: my visit and booking events are sent to TikTok (outside Türkiye) to measure ads. Optional.",
+    "acceptSelected": "Accept"
   },
   "Insurance": {
     "title": "Storage Protection",

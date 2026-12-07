@@ -1615,7 +1615,8 @@
     "paymentsNote": "Kart ile hizmet sağlayıcı (güvenli). Nakit yok. Cüzdan ödemeleri (Apple/Google Pay, PayPal) hizmet sağlayıcı ile planlanıyor.",
     "sitemap": "Site Haritası",
     "securityNote": "Rezervasyon ve kişisel verileriniz SSL ile korunur.",
-    "legalNavLabel": "Yasal bağlantılar"
+    "legalNavLabel": "Yasal bağlantılar",
+    "cookiePreferences": "Çerez tercihleri"
   },
   "PartnerPromo": {
     "badge": "Lansmana Özel",
@@ -1650,7 +1651,7 @@
   "KVKK": {
     "badge": "GÜVEN",
     "title": "KVKK Aydınlatma Metni",
-    "lastUpdated": "03.04.2024",
+    "lastUpdated": "07.12.2026",
     "importantSummary": "Verileriniz bizimle güvende.",
     "q1": "1. Veri Sorumlusu",
     "entityLabelTradeName": "Marka",
@@ -1662,11 +1663,11 @@
     "entityLabelKep": "KEP adresi",
     "entityLabelEmail": "Başvuru e-postası",
     "q2": "2. Veri İşleme Amaçları",
-    "a2": "Hizmet ifası ve yasal yükümlülükler.",
+    "a2": "Hizmet ifası ve yasal yükümlülükler. Açık rızanız varsa reklam etkinliğinin ölçülmesi (TikTok).",
     "q3": "3. Veri Aktarımı",
-    "a3": "Yalnızca hizmet sağlayıcı ve yasal kurumlar.",
+    "a3": "Yalnızca hizmet sağlayıcı ve yasal kurumlar. Açık rızanız varsa reklam ölçümü için TikTok'a (yurt dışı). Bu aktarım KVKK m. 9 uyarınca açık rızanıza dayanır ve rızanızı altbilgideki “Çerez tercihleri” ile her zaman geri alabilirsiniz.",
     "q4": "4. Veri Toplama",
-    "a4": "Dijital formlar ve çerezler.",
+    "a4": "Dijital formlar ve çerezler. Pazarlama çerezleri (TikTok Pixel) yalnızca açık rızanızla.",
     "q5": "5. Haklarınız",
     "a5": "KVKK 11. maddesi uyarınca; verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini isteme veya silinmesini talep etme hakkına sahipsiniz. Taleplerinizi {email} adresine iletebilirsiniz.",
     "contactTitle": "Veri Haklarınız İçin Bize Ulaşın",
@@ -1691,7 +1692,7 @@
   },
   "Privacy": {
     "title": "Gizlilik Politikası",
-    "lastUpdated": "23 Kasım 2026",
+    "lastUpdated": "7 Aralık 2026",
     "commitmentTitle": "Gizlilik Taahhüdümüz",
     "commitmentBody": "BagajPark olarak, kullanıcılarımızın kişisel verilerinin güvenliği bizim için en yüksek önceliktir. Verileriniz, modern şifreleme standartları ve KVKK uyumlu süreçlerle korunmaktadır.",
     "q1": "Hangi Verileri Topluyoruz?",
@@ -1699,9 +1700,9 @@
     "q2": "Verileriniz Nasıl Kullanılıyor?",
     "a2": "Toplanan veriler yalnızca rezervasyon işlemlerinizi gerçekleştirmek, güvenliği sağlamak, dükkan sahipleriyle iletişimi yönetmek ve yasal yükümlülüklerimizi yerine getirmek amacıyla kullanılır. Destek amacıyla yöneticilerimiz hesabınızı sizin adınıza görüntüleyebilir; bu erişimin her biri kayıt altına alınır.",
     "q3": "Çerezler ve Takip Teknolojileri",
-    "a3": "Uygulama deneyiminizi iyileştirmek, oturumunuzu güvenli tutmak ve kullanım istatistiklerini analiz etmek için çerezler ve benzeri teknolojiler kullanıyoruz. Mobil uygulama, kaç kişinin kullandığını saymak için kurulumda rastgele bir uygulama kimliği oluşturur; reklam kimliği ya da cihaz donanım kimliği kullanılmaz.",
+    "a3": "Uygulama deneyiminizi iyileştirmek, oturumunuzu güvenli tutmak ve kullanım istatistiklerini analiz etmek için çerezler ve benzeri teknolojiler kullanıyoruz. Mobil uygulama, kaç kişinin kullandığını saymak için kurulumda rastgele bir uygulama kimliği oluşturur; reklam kimliği ya da cihaz donanım kimliği kullanılmaz. Çerez şeridinde pazarlama çerezlerine ayrıca izin verirseniz TikTok Pixel yüklenir ve reklam ölçümü için TikTok'a sayfa ve rezervasyon olayları ile tarayıcı ve reklam tıklama kimlikleri gönderilir. Bu izni altbilgideki “Çerez tercihleri” bağlantısıyla istediğiniz zaman geri alabilirsiniz.",
     "q4": "Veri Paylaşımı ve Üçüncü Taraflar",
-    "a4": "Verileriniz, hizmetin ifası için gerekli olan iş ortaklarımız (hizmet sağlayıcı, harita servisleri) ve yasal merciler dışında hiçbir üçüncü şahıs veya kurumla paylaşılmaz ve satılmaz.",
+    "a4": "Verileriniz, hizmetin ifası için gerekli olan iş ortaklarımız (hizmet sağlayıcı, harita servisleri) ve yasal merciler dışında hiçbir üçüncü şahıs veya kurumla paylaşılmaz ve satılmaz. Pazarlama izni verdiyseniz reklam ölçümü için TikTok (TikTok Technology Limited ve grup şirketleri) ile rezervasyon olayları, IP adresi, tarayıcı bilgisi ve SHA-256 ile özetlenmiş e-posta, telefon ve kullanıcı kimliği paylaşılır. Bu veriler yurt dışındaki sunuculara aktarılır; aktarım açık rızanıza dayanır.",
     "q5": "Veri Saklama Süresi",
     "a5": "Kişisel verileriniz, üyeliğiniz devam ettiği sürece veya yasal saklama süreleri boyunca muhafaza edilir. Hesabınızı kapattığınızda verileriniz anonimleştirilir veya silinir.",
     "q6": "Veri Güvenliği Önlemleri",
@@ -1809,7 +1810,9 @@
     "essentialOnly": "Sadece zorunlu",
     "linksIntro": "Detaylar:",
     "privacy": "Gizlilik",
-    "kvkk": "KVKK"
+    "kvkk": "KVKK",
+    "marketingLabel": "TikTok pazarlama çerezlerine izin veriyorum: reklam ölçümü için ziyaret ve rezervasyon olaylarım TikTok'a (yurt dışı) aktarılır. İsteğe bağlıdır.",
+    "acceptSelected": "Kabul et"
   },
   "Insurance": {
     "title": "Bagaj Güvencesi",
