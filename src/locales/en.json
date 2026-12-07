@@ -1663,7 +1663,7 @@
     "entityLabelKep": "Registered e-mail (KEP)",
     "entityLabelEmail": "Request e-mail",
     "q2": "2. Purposes",
-    "a2": "Service performance and legal obligations. With your explicit consent, measuring advertising performance (TikTok). Delivering booking messages, translating them automatically into the other person's language, and reviewing them against abuse.",
+    "a2": "Service performance and legal obligations. With your explicit consent, measuring advertising performance (TikTok). Delivering booking messages, translating them automatically into the other person's language, and reviewing them against abuse. Booking messages are deleted 2 years after the conversation is closed to new messages.",
     "q3": "3. Transfers",
     "a3": "Only service provider and legal entities. With your explicit consent, to TikTok (abroad) for ad measurement. This transfer is based on your explicit consent under Article 9 of the KVKK, which you can withdraw at any time via “Cookie preferences” in the footer. The text of booking messages is sent to our processor Google (Google Cloud Translation) for automatic translation and is processed on servers abroad.",
     "q4": "4. Collection",
@@ -1712,7 +1712,7 @@
     "q7": "How to Delete Your Account",
     "a7": "In the mobile app, tap Profile → “Delete my account”; on the website, go to My account → Data & privacy and choose “Close account”. Guest accounts are anonymised right away. Partner and admin accounts send a deletion request: the shop stops taking new bookings immediately, and once ongoing bookings and payouts are settled the account is deleted within 30 days, with an email when it is done. If you signed in with Apple, BagajPark’s access to your Apple account is revoked as well.",
     "q8": "Booking Messages",
-    "a8": "When you message a shop (or a guest) about a booking, your messages are stored between you and the shop owner and staff. Messages are translated automatically into the other person's language: for this, the message text is sent to our processor Google (Google Cloud Translation) and processed on servers abroad; translations are stored so they are not translated again. For safety and to prevent abuse, BagajPark administrators can read all conversations and hide inappropriate messages; every read is logged. You can report a message or block the other side. If you close your account, your messages remain as part of the shop's booking record, but your name and contact details are removed."
+    "a8": "When you message a shop (or a guest) about a booking, your messages are stored between you and the shop owner and staff. Messages are translated automatically into the other person's language: for this, the message text is sent to our processor Google (Google Cloud Translation) and processed on servers abroad; translations are stored so they are not translated again. For safety and to prevent abuse, BagajPark administrators can read all conversations and hide inappropriate messages; every read is logged. You can report a message or block the other side. If you close your account, your messages remain as part of the shop's booking record, but your name and contact details are removed. Messages and their translations are deleted 2 years after the conversation is closed to new messages."
   },
   "FAQ": {
     "title": "F.A.Q.",
@@ -3416,6 +3416,8 @@
     "openBooking": "Open booking",
     "adminNav": "Message moderation",
     "flagOff": "The booking_messaging flag is off: guests and shops don't see messaging.",
-    "adminShow": "Open messages (written to the audit log)"
+    "adminShow": "Open messages (written to the audit log)",
+    "loadOlder": "Older messages",
+    "usageBudget": "Monthly limit: {chars} characters (above it, translation stops and originals are shown)"
   }
 }

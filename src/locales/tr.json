@@ -1663,7 +1663,7 @@
     "entityLabelKep": "KEP adresi",
     "entityLabelEmail": "Başvuru e-postası",
     "q2": "2. Veri İşleme Amaçları",
-    "a2": "Hizmet ifası ve yasal yükümlülükler. Açık rızanız varsa reklam etkinliğinin ölçülmesi (TikTok). Rezervasyon mesajlarının iletilmesi, karşı tarafın diline otomatik çevrilmesi ve kötüye kullanıma karşı denetlenmesi.",
+    "a2": "Hizmet ifası ve yasal yükümlülükler. Açık rızanız varsa reklam etkinliğinin ölçülmesi (TikTok). Rezervasyon mesajlarının iletilmesi, karşı tarafın diline otomatik çevrilmesi ve kötüye kullanıma karşı denetlenmesi. Rezervasyon mesajları, konuşma yazışmaya kapandıktan 2 yıl sonra silinir.",
     "q3": "3. Veri Aktarımı",
     "a3": "Yalnızca hizmet sağlayıcı ve yasal kurumlar. Açık rızanız varsa reklam ölçümü için TikTok'a (yurt dışı). Bu aktarım KVKK m. 9 uyarınca açık rızanıza dayanır ve rızanızı altbilgideki “Çerez tercihleri” ile her zaman geri alabilirsiniz. Rezervasyon mesajlarının metni, otomatik çeviri için veri işleyenimiz Google'a (Google Cloud Translation) iletilir ve yurt dışındaki sunucularda işlenir.",
     "q4": "4. Veri Toplama",
@@ -1712,7 +1712,7 @@
     "q7": "Hesabınızı Nasıl Silersiniz?",
     "a7": "Mobil uygulamada Profil → “Hesabımı sil”e, web sitesinde Hesabım → Veri ve gizlilik sayfasındaki “Hesabı kapat”a dokunun. Misafir hesapları hemen anonimleştirilir. Esnaf ve yönetici hesapları silme talebi gönderir: dükkan hemen yeni rezervasyona kapanır ve devam eden rezervasyonlar ile hakedişler tamamlanınca hesap en geç 30 gün içinde silinir; tamamlandığında e-posta gönderilir. Apple ile giriş yaptıysanız Apple hesabınızdaki BagajPark yetkisi de iptal edilir.",
     "q8": "Rezervasyon Mesajları",
-    "a8": "Bir rezervasyon için dükkanla (ya da misafirle) yazıştığınızda mesajlarınız, dükkan sahibi ve personeli ile siz arasında saklanır. Mesajlar karşı tarafın diline otomatik çevrilir: bunun için mesaj metni veri işleyenimiz Google'a (Google Cloud Translation) gönderilir ve yurt dışındaki sunucularda işlenir; çeviriler tekrar çevrilmemek üzere saklanır. Güvenlik ve kötüye kullanımı önlemek için BagajPark yöneticileri tüm konuşmaları okuyabilir ve uygunsuz mesajları gizleyebilir; her okuma kayıt altına alınır. Bir mesajı bildirebilir ya da karşı tarafı engelleyebilirsiniz. Hesabınızı kapattığınızda mesajlarınız dükkanın rezervasyon kaydı olarak kalır ancak adınız ve iletişim bilgileriniz silinir."
+    "a8": "Bir rezervasyon için dükkanla (ya da misafirle) yazıştığınızda mesajlarınız, dükkan sahibi ve personeli ile siz arasında saklanır. Mesajlar karşı tarafın diline otomatik çevrilir: bunun için mesaj metni veri işleyenimiz Google'a (Google Cloud Translation) gönderilir ve yurt dışındaki sunucularda işlenir; çeviriler tekrar çevrilmemek üzere saklanır. Güvenlik ve kötüye kullanımı önlemek için BagajPark yöneticileri tüm konuşmaları okuyabilir ve uygunsuz mesajları gizleyebilir; her okuma kayıt altına alınır. Bir mesajı bildirebilir ya da karşı tarafı engelleyebilirsiniz. Hesabınızı kapattığınızda mesajlarınız dükkanın rezervasyon kaydı olarak kalır ancak adınız ve iletişim bilgileriniz silinir. Konuşma yazışmaya kapandıktan 2 yıl sonra mesajlar ve çevirileri silinir."
   },
   "FAQ": {
     "title": "S.S.S.",
@@ -3403,6 +3403,8 @@
     "openBooking": "Rezervasyonu aç",
     "adminNav": "Mesaj moderasyonu",
     "flagOff": "booking_messaging bayrağı kapalı: misafir ve esnaf mesajlaşmayı görmüyor.",
-    "adminShow": "Mesajları aç (denetim kaydına yazılır)"
+    "adminShow": "Mesajları aç (denetim kaydına yazılır)",
+    "loadOlder": "Daha eski mesajlar",
+    "usageBudget": "Aylık sınır: {chars} karakter (aşılınca çeviri durur, orijinal gösterilir)"
   }
 }
