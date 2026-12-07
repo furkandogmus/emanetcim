@@ -1604,7 +1604,7 @@
     "entityLabelKep": "Adresse KEP",
     "entityLabelEmail": "E-mail pour les demandes",
     "q2": "2. Objectifs",
-    "a2": "Performance du service et obligations légales. Avec votre consentement explicite, mesure de l'efficacité publicitaire (TikTok). Acheminement des messages de réservation, traduction automatique dans la langue de l'autre partie et contrôle contre les abus.",
+    "a2": "Performance du service et obligations légales. Avec votre consentement explicite, mesure de l'efficacité publicitaire (TikTok). Acheminement des messages de réservation, traduction automatique dans la langue de l'autre partie et contrôle contre les abus. Les messages de réservation sont supprimés 2 ans après la fermeture de la conversation aux nouveaux messages.",
     "q3": "3. Transferts",
     "a3": "Uniquement service provider et les personnes morales. Avec votre consentement explicite, à TikTok (à l'étranger) pour la mesure publicitaire. Ce transfert repose sur votre consentement explicite au titre de l'article 9 de la KVKK, que vous pouvez retirer à tout moment via « Préférences cookies » en pied de page. Le texte des messages de réservation est transmis à notre sous-traitant Google (Google Cloud Translation) pour la traduction automatique et traité sur des serveurs à l'étranger.",
     "q4": "4. Collecte",
@@ -1653,7 +1653,7 @@
     "q7": "Supprimer votre compte",
     "a7": "Dans l’application : Profil → « Supprimer mon compte » ; sur le site : Mon compte → Données et confidentialité → « Fermer le compte ». Les comptes clients sont anonymisés immédiatement. Les comptes partenaire et administrateur envoient une demande : le commerce cesse aussitôt de prendre de nouvelles réservations, et une fois les réservations et versements en cours réglés, le compte est supprimé sous 30 jours ; un e-mail vous est envoyé. Si vous vous connectez avec Apple, l’accès de BagajPark à votre compte Apple est également révoqué.",
     "q8": "Messages de réservation",
-    "a8": "Lorsque vous écrivez à une boutique (ou à un client) au sujet d'une réservation, vos messages sont conservés entre vous et le propriétaire de la boutique et son personnel. Les messages sont traduits automatiquement dans la langue de l'autre partie : pour cela, le texte est envoyé à notre sous-traitant Google (Google Cloud Translation) et traité sur des serveurs à l'étranger ; les traductions sont conservées pour ne pas être refaites. Pour la sécurité et la prévention des abus, les administrateurs de BagajPark peuvent lire toutes les conversations et masquer les messages inappropriés ; chaque lecture est journalisée. Vous pouvez signaler un message ou bloquer l'autre partie. Si vous fermez votre compte, vos messages restent dans le dossier de réservation de la boutique, mais votre nom et vos coordonnées sont supprimés."
+    "a8": "Lorsque vous écrivez à une boutique (ou à un client) au sujet d'une réservation, vos messages sont conservés entre vous et le propriétaire de la boutique et son personnel. Les messages sont traduits automatiquement dans la langue de l'autre partie : pour cela, le texte est envoyé à notre sous-traitant Google (Google Cloud Translation) et traité sur des serveurs à l'étranger ; les traductions sont conservées pour ne pas être refaites. Pour la sécurité et la prévention des abus, les administrateurs de BagajPark peuvent lire toutes les conversations et masquer les messages inappropriés ; chaque lecture est journalisée. Vous pouvez signaler un message ou bloquer l'autre partie. Si vous fermez votre compte, vos messages restent dans le dossier de réservation de la boutique, mais votre nom et vos coordonnées sont supprimés. Les messages et leurs traductions sont supprimés 2 ans après la fermeture de la conversation aux nouveaux messages."
   },
   "FAQ": {
     "title": "F.A.Q.",
@@ -3258,6 +3258,8 @@
     "openBooking": "Ouvrir la réservation",
     "adminNav": "Modération des messages",
     "flagOff": "Le drapeau booking_messaging est désactivé : clients et boutiques ne voient pas la messagerie.",
-    "adminShow": "Ouvrir les messages (inscrit au journal d'audit)"
+    "adminShow": "Ouvrir les messages (inscrit au journal d'audit)",
+    "loadOlder": "Messages plus anciens",
+    "usageBudget": "Limite mensuelle : {chars} caractères (au-delà, la traduction s'arrête et les originaux s'affichent)"
   }
 }

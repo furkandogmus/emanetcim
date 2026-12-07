@@ -1604,7 +1604,7 @@
     "entityLabelKep": "KEP-Adresse",
     "entityLabelEmail": "E-Mail für Anfragen",
     "q2": "2. Zwecke",
-    "a2": "Leistungserbringung und rechtliche Verpflichtungen. Mit Ihrer ausdrücklichen Einwilligung: Messung der Werbewirkung (TikTok). Zustellung von Buchungsnachrichten, deren automatische Übersetzung in die Sprache des Gegenübers und Prüfung gegen Missbrauch.",
+    "a2": "Leistungserbringung und rechtliche Verpflichtungen. Mit Ihrer ausdrücklichen Einwilligung: Messung der Werbewirkung (TikTok). Zustellung von Buchungsnachrichten, deren automatische Übersetzung in die Sprache des Gegenübers und Prüfung gegen Missbrauch. Buchungsnachrichten werden 2 Jahre nach Schließung der Unterhaltung für neue Nachrichten gelöscht.",
     "q3": "3. Überweisungen",
     "a3": "Nur service provider und juristische Personen. Mit Ihrer ausdrücklichen Einwilligung an TikTok (Ausland) zur Anzeigenmessung. Diese Übermittlung beruht nach Art. 9 KVKK auf Ihrer ausdrücklichen Einwilligung, die Sie jederzeit über „Cookie-Einstellungen“ in der Fußzeile widerrufen können. Der Text von Buchungsnachrichten wird zur automatischen Übersetzung an unseren Auftragsverarbeiter Google (Google Cloud Translation) übermittelt und auf Servern im Ausland verarbeitet.",
     "q4": "4. Sammlung",
@@ -1653,7 +1653,7 @@
     "q7": "Konto löschen",
     "a7": "In der App: Profil → „Mein Konto löschen“; auf der Website: Mein Konto → Daten & Datenschutz → „Konto schließen“. Gastkonten werden sofort anonymisiert. Partner- und Admin-Konten senden eine Löschanfrage: Das Geschäft nimmt sofort keine neuen Buchungen mehr an, und sobald laufende Buchungen und Auszahlungen abgeschlossen sind, wird das Konto innerhalb von 30 Tagen gelöscht; Sie erhalten dann eine E-Mail. Bei Anmeldung mit Apple wird auch der Zugriff von BagajPark auf Ihr Apple-Konto widerrufen.",
     "q8": "Buchungsnachrichten",
-    "a8": "Wenn Sie einem Shop (oder einem Gast) zu einer Buchung schreiben, werden Ihre Nachrichten zwischen Ihnen und dem Shopinhaber und seinem Personal gespeichert. Nachrichten werden automatisch in die Sprache des Gegenübers übersetzt: Dazu wird der Nachrichtentext an unseren Auftragsverarbeiter Google (Google Cloud Translation) gesendet und auf Servern im Ausland verarbeitet; Übersetzungen werden gespeichert, damit sie nicht erneut übersetzt werden. Zur Sicherheit und gegen Missbrauch können BagajPark-Administratoren alle Unterhaltungen lesen und unangemessene Nachrichten ausblenden; jedes Lesen wird protokolliert. Sie können eine Nachricht melden oder die andere Seite blockieren. Wenn Sie Ihr Konto schließen, bleiben Ihre Nachrichten als Teil der Buchungsunterlagen des Shops erhalten, Ihr Name und Ihre Kontaktdaten werden jedoch entfernt."
+    "a8": "Wenn Sie einem Shop (oder einem Gast) zu einer Buchung schreiben, werden Ihre Nachrichten zwischen Ihnen und dem Shopinhaber und seinem Personal gespeichert. Nachrichten werden automatisch in die Sprache des Gegenübers übersetzt: Dazu wird der Nachrichtentext an unseren Auftragsverarbeiter Google (Google Cloud Translation) gesendet und auf Servern im Ausland verarbeitet; Übersetzungen werden gespeichert, damit sie nicht erneut übersetzt werden. Zur Sicherheit und gegen Missbrauch können BagajPark-Administratoren alle Unterhaltungen lesen und unangemessene Nachrichten ausblenden; jedes Lesen wird protokolliert. Sie können eine Nachricht melden oder die andere Seite blockieren. Wenn Sie Ihr Konto schließen, bleiben Ihre Nachrichten als Teil der Buchungsunterlagen des Shops erhalten, Ihr Name und Ihre Kontaktdaten werden jedoch entfernt. Nachrichten und ihre Übersetzungen werden 2 Jahre nach Schließung der Unterhaltung für neue Nachrichten gelöscht."
   },
   "FAQ": {
     "title": "FAQ",
@@ -3258,6 +3258,8 @@
     "openBooking": "Buchung öffnen",
     "adminNav": "Nachrichtenmoderation",
     "flagOff": "Das Flag booking_messaging ist aus: Gäste und Shops sehen keine Nachrichten.",
-    "adminShow": "Nachrichten öffnen (wird protokolliert)"
+    "adminShow": "Nachrichten öffnen (wird protokolliert)",
+    "loadOlder": "Ältere Nachrichten",
+    "usageBudget": "Monatliches Limit: {chars} Zeichen (darüber wird nicht übersetzt, Originale werden angezeigt)"
   }
 }
