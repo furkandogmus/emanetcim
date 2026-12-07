@@ -1693,6 +1693,8 @@ model BookingMessage {
 
   @@index([threadId, createdAt])
   @@index([openReportCount, createdAt])
+  // Yonetici "gizlenenler" kuyrugu.
+  @@index([hiddenAt])
 }
 
 /// (mesaj, hedef dil) basina TEK ceviri: saglayiciya her cift bir kez gider.
