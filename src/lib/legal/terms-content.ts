@@ -1,11 +1,13 @@
 import type { PaymentCopyMode } from "@/lib/payment-copy";
+import { AR_TERMS_COPY, arabicSections } from "@/lib/legal/terms-content-ar";
 
 /**
  * Kullanim kosullari metni. Turkce BAGLAYICI metindir (T.C. hukuku); Ingilizce
  * kolaylik cevirisidir ve sayfada bunu soyleyen bir not tasir. Turkce disindaki
- * her dil Ingilizce metni gorur: eskiden en/de/fr/fa/ja kullanicisi sozlesmeyi
+ * her dil (Arapca haric) Ingilizce metni gorur: eskiden en/de/fr/fa/ja kullanicisi sozlesmeyi
  * Turkce goruyordu ve Play'deki "Terms of Service" baglantisi (en) okunamiyordu.
- * Metin degisirse IKI dil birlikte degisir; `terms-content.test.ts` bolum ve
+ * Arapca (2026-12-08) ayri dosyada, ayni notla: `terms-content-ar.ts`. Metin
+ * degisirse UC dil birlikte degisir; `terms-content.test.ts` bolum ve
  * madde sayilarinin esit kaldigini dogrular.
  */
 export type TermsSection = { title: string; paragraphs: (string | string[])[] };
@@ -306,10 +308,11 @@ function englishSections(companyLegalName: string, paymentMode: PaymentCopyMode)
   ];
 }
 
-export type TermsLanguage = "tr" | "en";
+export type TermsLanguage = "tr" | "en" | "ar";
 
 export function termsLanguageFor(locale: string): TermsLanguage {
-  return locale === "tr" ? "tr" : "en";
+  if (locale === "tr" || locale === "ar") return locale;
+  return "en";
 }
 
 export const TERMS_COPY: Record<TermsLanguage, { title: string; notice: string | null }> = {
@@ -319,13 +322,14 @@ export const TERMS_COPY: Record<TermsLanguage, { title: string; notice: string |
     notice:
       "This English version is provided for convenience. The Turkish version is the legally binding text; in case of any discrepancy, the Turkish version prevails.",
   },
+  ar: AR_TERMS_COPY,
 };
 
 export function termsSections(
   language: TermsLanguage,
   opts: { companyLegalName: string; paymentMode: PaymentCopyMode },
 ): TermsSection[] {
-  return language === "tr"
-    ? turkishSections(opts.companyLegalName, opts.paymentMode)
-    : englishSections(opts.companyLegalName, opts.paymentMode);
+  if (language === "tr") return turkishSections(opts.companyLegalName, opts.paymentMode);
+  if (language === "ar") return arabicSections(opts.companyLegalName, opts.paymentMode);
+  return englishSections(opts.companyLegalName, opts.paymentMode);
 }
