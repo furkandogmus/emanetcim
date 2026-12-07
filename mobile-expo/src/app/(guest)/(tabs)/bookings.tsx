@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { BookingRow } from "@/components/BookingRow";
@@ -23,7 +23,7 @@ export default function MyBookingsScreen() {
   const query = useMyBookings();
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const { state } = useAuth();
-  const messaging = useGuestMessaging();
+  const messaging = useGuestMessaging(useIsFocused());
 
   // Liste sunucudan gelmediyse (internet yok) cihazdaki biletler gosterilir.
   const offlineTickets = useOfflineTickets(query.isError && !query.data);

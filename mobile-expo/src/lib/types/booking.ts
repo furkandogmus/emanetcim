@@ -65,6 +65,8 @@ export type BookingDetail = BookingSummary & {
   lateCloseAt?: string | null;
   /** Esnafin "Misafiri bekle" ile verdigi son an (ISO); yoksa `null`. */
   lateHoldUntil?: string | null;
+  /** Bu rezervasyonda sohbet acik mi (sunucu rezervasyon basina hesaplar). Eski sunucu gondermez: kapali. */
+  messagingEnabled?: boolean;
 };
 
 /** `partner/bookings/[id]/cancel` neden secenekleri. */

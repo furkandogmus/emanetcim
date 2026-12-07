@@ -2582,6 +2582,10 @@
       "empty": "You can't send an empty message.",
       "too_long": "A message can be at most 2000 characters.",
       "invalid_reason": "Choose a reason.",
+      "invalid_before": "Older messages could not be loaded. Refresh the conversation.",
+      "invalid_after": "New messages could not be loaded. Refresh the conversation.",
+      "invalid_data": "The request was invalid. Please try again.",
+      "idempotency_conflict": "This message could not be sent. Type it again and retry.",
       "generic": "The message couldn't be sent. Try again."
     },
     "adminReadNotice": "Administrator view: every opening is written to the audit log. Messages are read-only; you can only hide them.",
