@@ -436,6 +436,25 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
  * yuvarlanmis pencereden yaziliyordu. Yol kaldirildi; tablo semada duruyor,
  * ayri bir migrasyonla dusurulebilir.
  */
+/** Esnaf onayi/odeme bekleyen durumlar: yalnizca TAZE iseler kapasiteden duserler. */
+export const UNCONFIRMED_CAPACITY_STATUSES = ['WAITING_APPROVAL', 'APPROVED', 'PENDING'] as const;
+/** Bekleyen rezervasyonun sayimda kaldigi sure: giris saatinden en fazla 24 saat once. */
+export const UNCONFIRMED_COUNT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Rezervasyon `assertCapacityTx` sayiminin DISINDA mi? Bayat bekleyen
+ * (`APPROVED`/`PENDING`/`WAITING_APPROVAL`, giris saati 24 saatten eski)
+ * rezervasyon sayilmaz; `PAID` ya da `CHECKED_IN`e gecince yeniden sayilir.
+ * Kural sayimdaki kosulun AYNISI: ikisi ayri yazilirsa ayrisir.
+ */
+export function isOutsideCapacityCount(
+  b: { status: BookingStatus | string; checkInTime: Date },
+  now: Date = new Date(),
+): boolean {
+  if (!(UNCONFIRMED_CAPACITY_STATUSES as readonly string[]).includes(b.status)) return false;
+  return b.checkInTime.getTime() <= now.getTime() - UNCONFIRMED_COUNT_WINDOW_MS;
+}
+
 export async function assertCapacityTx(
   tx: TxClient,
   shop: { capacity: number },
@@ -450,22 +469,21 @@ export async function assertCapacityTx(
       shopId,
       ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
       status: {
-        in: [
-          'WAITING_APPROVAL',
-          'APPROVED',
-          'PENDING',
-          'PAID',
-          'CHECKED_IN',
-        ],
+        in: [...UNCONFIRMED_CAPACITY_STATUSES, 'PAID', 'CHECKED_IN'],
       },
       OR: [
         // PAID ve CHECKED_IN her zaman sayılır
         { status: { in: ['PAID', 'CHECKED_IN'] } },
-        // WAITING, APPROVED, PENDING ise sadece "taze" ise (check-in saati geçmemiş veya son 24 saat içinde)
+        /*
+          WAITING, APPROVED, PENDING ise sadece "taze" ise (giris saati son 24
+          saat icinde ya da ileride). Bayat olani `PAID`/`CHECKED_IN`e geri
+          sokan gecis kapasiteyi kendisi sorar: `isOutsideCapacityCount`,
+          `capacity-reentry.ts`.
+        */
         {
           AND: [
-            { status: { in: ['WAITING_APPROVAL', 'APPROVED', 'PENDING'] } },
-            { checkInTime: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } }
+            { status: { in: [...UNCONFIRMED_CAPACITY_STATUSES] } },
+            { checkInTime: { gt: new Date(Date.now() - UNCONFIRMED_COUNT_WINDOW_MS) } }
           ]
         }
       ],

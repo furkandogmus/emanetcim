@@ -6,8 +6,11 @@ import { ManualPaymentProvider } from "@/lib/payments";
 const { mockPrisma, mockRecord } = vi.hoisted(() => {
   const tx = {
     paymentLog: { update: vi.fn() },
-    booking: { update: vi.fn() },
+    booking: { update: vi.fn(), findUnique: vi.fn(), findMany: vi.fn() },
+    shop: { findUnique: vi.fn() },
     paymentSplit: { upsert: vi.fn(), update: vi.fn() },
+    // Dukkan kapasite kilidi (`withShopCapacityLock`).
+    $executeRaw: vi.fn().mockResolvedValue(1),
   };
   return {
     mockRecord: vi.fn().mockResolvedValue(undefined),
@@ -33,6 +36,8 @@ const { mockPrisma, mockRecord } = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/db", () => ({ default: mockPrisma }));
+const mockAudit = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/audit-log", () => ({ writeAuditLog: mockAudit }));
 vi.mock("@/services/BookingEventService", () => ({
   bookingEventService: { record: mockRecord },
 }));
@@ -117,6 +122,56 @@ describe("PaymentService — defter", () => {
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
     expect(mockPrisma.__tx.paymentLog.update.mock.calls[0][0].data.status).toBe("SUCCESS");
     expect(mockPrisma.__tx.booking.update.mock.calls[0][0].data.status).toBe("PAID");
+  });
+
+  describe("bayat rezervasyon kapasiteye geri doner (2026-12-08)", () => {
+    const LOG = { id: "p1", status: "PENDING", amount: 250, currency: "TRY", providerRef: "manual_b1", transactionId: null };
+    const STALE = {
+      id: "b1",
+      shopId: "s1",
+      status: "PENDING",
+      checkInTime: new Date(Date.now() - 48 * 3600_000),
+      checkOutTime: new Date(Date.now() + 24 * 3600_000),
+      bagCountS: 0,
+      bagCountM: 1,
+      bagCountXl: 0,
+    };
+    beforeEach(() => {
+      mockPrisma.paymentLog.findUnique.mockResolvedValue(LOG);
+      mockPrisma.__tx.booking.findUnique.mockResolvedValue(STALE);
+      mockPrisma.__tx.shop.findUnique.mockResolvedValue({ capacity: 1 });
+    });
+
+    it("dolu dukkanda odeme DUSMEZ: PAID yazilir, olay ve yonetici bayragi", async () => {
+      mockPrisma.__tx.booking.findMany.mockResolvedValue([{ bagCountS: 0, bagCountM: 1, bagCountXl: 0 }]);
+      const res = await service.markCaptured({ bookingId: "b1" });
+      expect(res.ok).toBe(true);
+      // Kilit transaction'in ilk ifadesi.
+      expect(String(mockPrisma.__tx.$executeRaw.mock.calls[0][0])).toContain("FOR UPDATE");
+      expect(mockPrisma.__tx.booking.update.mock.calls[0][0].data.status).toBe("PAID");
+      expect(mockRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ event: "PAID", metadata: expect.objectContaining({ capacity_exceeded: true }) }),
+      );
+      expect(mockAudit).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "booking.capacity_exceeded_on_payment", entityId: "b1" }),
+      );
+    });
+
+    it("check-in esnaf onayiyla geldiyse yonetici bayragi yazilmaz", async () => {
+      mockPrisma.__tx.booking.findMany.mockResolvedValue([{ bagCountS: 0, bagCountM: 1, bagCountXl: 0 }]);
+      await service.markCaptured({ bookingId: "b1", capacityOverride: true });
+      expect(mockRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata: expect.objectContaining({ capacity_exceeded: true, over_capacity_confirmed: true }) }),
+      );
+      expect(mockAudit).not.toHaveBeenCalled();
+    });
+
+    it("yer varsa bayrak yok", async () => {
+      mockPrisma.__tx.booking.findMany.mockResolvedValue([]);
+      await service.markCaptured({ bookingId: "b1" });
+      expect(mockRecord.mock.calls[0][0].metadata).not.toHaveProperty("capacity_exceeded");
+      expect(mockAudit).not.toHaveBeenCalled();
+    });
   });
 
   it("tahsilat hakkını sağlayıcıya gitmeden önce atomik olarak alır (çift tahsilat yarışı)", async () => {

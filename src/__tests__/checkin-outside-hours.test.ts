@@ -17,6 +17,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const { mockPrisma, mockTx, mockRecord, mockIsOpen } = vi.hoisted(() => {
   const mockTx = {
     booking: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    // Dukkan kapasite kilidi (`withShopCapacityLock`).
+    $executeRaw: vi.fn().mockResolvedValue(1),
   };
   return {
     mockTx,

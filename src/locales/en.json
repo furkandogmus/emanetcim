@@ -376,7 +376,10 @@
     "partnerLateHold": "Wait for guest (+30 min)",
     "partnerLateHoldDone": "The booking stays open for 30 more minutes.",
     "partnerLateHoldLimitReached": "Pick-up time reached; you cannot wait any longer.",
-    "posterNav": "QR poster"
+    "posterNav": "QR poster",
+    "overCapacityTitle": "The shop is at capacity. Check in anyway?",
+    "overCapacityBody": "This booking was past its date and no longer counted toward capacity; the shop now looks full. If the guest is at the counter and you really have room, you can still check in; it will be recorded as over capacity.",
+    "overCapacityConfirm": "Check in over capacity"
   },
   "Guest": {
     "heroTitle": "Drop Your Bags, Explore Freely",
@@ -1992,7 +1995,8 @@
     "reviewReasonRequired": "Enter a reason to hide it.",
     "accountDeletionGuest": "You can close your account directly on this page.",
     "coordinatesRequired": "A live shop's location pin cannot be removed; you can move it instead.",
-    "disputeWindowClosed": "Damage or loss reports can be made within 14 days after your bag is picked up. This period has ended; please contact us for help."
+    "disputeWindowClosed": "Damage or loss reports can be made within 14 days after your bag is picked up. This period has ended; please contact us for help.",
+    "checkInCapacityFull": "The shop is at capacity; the bags were not checked in."
   },
   "Emails": {
     "verificationSubject": "Verify Your Email",

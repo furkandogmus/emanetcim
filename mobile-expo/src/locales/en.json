@@ -412,7 +412,8 @@
       "not_found": "Shop not found.",
       "no_shop": "We couldn't find an active shop for you.",
       "limit": "You can add up to 8 gallery photos; delete one first.",
-      "INVALID_SEALS": "The marked seal doesn't belong to this booking; refresh the page."
+      "INVALID_SEALS": "The marked seal doesn't belong to this booking; refresh the page.",
+      "CAPACITY_FULL": "The shop is at capacity; the bags were not checked in."
     },
     "myShop": "My shop",
     "photo": "Shop photo",
@@ -466,7 +467,10 @@
     "olderBookings": "Older bookings",
     "searchResults": "Search results",
     "searchMinHint": "Type at least 2 characters to search all dates.",
-    "searchMore": "More results"
+    "searchMore": "More results",
+    "overCapacityTitle": "The shop is at capacity. Check in anyway?",
+    "overCapacityBody": "This booking was past its date and no longer counted toward capacity; the shop now looks full. If the guest is at the counter and you really have room, you can still check in; it will be recorded as over capacity.",
+    "overCapacityConfirm": "Check in over capacity"
   },
   "profile": {
     "title": "Profile",

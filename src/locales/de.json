@@ -376,7 +376,10 @@
     "partnerLateHold": "Auf Gast warten (+30 Min.)",
     "partnerLateHoldDone": "Die Buchung bleibt 30 Minuten länger offen.",
     "partnerLateHoldLimitReached": "Abholzeit erreicht; länger warten ist nicht möglich.",
-    "posterNav": "QR-Plakat"
+    "posterNav": "QR-Plakat",
+    "overCapacityTitle": "Der Laden ist voll. Trotzdem annehmen?",
+    "overCapacityBody": "Diese Buchung war überfällig und zählte nicht mehr zur Kapazität; der Laden wirkt jetzt voll. Wenn der Gast am Tresen ist und wirklich Platz da ist, kannst du trotzdem annehmen; es wird als Kapazitätsüberschreitung erfasst.",
+    "overCapacityConfirm": "Trotz voller Kapazität annehmen"
   },
   "Guest": {
     "heroTitle": "Gepäck abgeben, die Stadt frei erkunden",
@@ -1915,7 +1918,8 @@
     "reviewReasonRequired": "Geben Sie zum Ausblenden einen Grund an.",
     "accountDeletionGuest": "Sie können Ihr Konto direkt auf dieser Seite schließen.",
     "coordinatesRequired": "Der Standort-Pin eines aktiven Geschäfts kann nicht entfernt werden; Sie können ihn verschieben.",
-    "disputeWindowClosed": "Schäden oder Verluste können innerhalb von 14 Tagen nach der Abholung gemeldet werden. Diese Frist ist abgelaufen; bitte kontaktiere uns."
+    "disputeWindowClosed": "Schäden oder Verluste können innerhalb von 14 Tagen nach der Abholung gemeldet werden. Diese Frist ist abgelaufen; bitte kontaktiere uns.",
+    "checkInCapacityFull": "Der Laden ist voll ausgelastet; das Gepäck wurde nicht angenommen."
   },
   "Emails": {
     "verificationSubject": "Bestätigen Sie Ihre E-Mail",

@@ -98,7 +98,7 @@ const TEST_ADMIN = { id: "admin-1", role: "ADMIN" as const };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.row = { id: "b1", status: "APPROVED", bookingRowVersion: 0, couponCode: null, locale: "tr", bagCountS: 1, bagCountM: 0, bagCountXl: 0, totalPrice: 100, shopId: "s1" };
+  m.row = { id: "b1", status: "APPROVED", bookingRowVersion: 0, couponCode: null, locale: "tr", bagCountS: 1, bagCountM: 0, bagCountXl: 0, totalPrice: 100, shopId: "s1", checkInTime: new Date(), checkOutTime: new Date(Date.now() + 4 * 3600_000) };
   m.duringCheckIn = async () => {};
 });
 

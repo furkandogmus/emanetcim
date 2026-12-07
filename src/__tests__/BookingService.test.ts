@@ -55,6 +55,8 @@ const { mockTx, mockPrisma, mockSealService, mockPaymentService } = vi.hoisted((
     bookingSeal: { findMany: vi.fn() },
     bookingEvent: { create: vi.fn(), findMany: vi.fn() },
     $executeRawUnsafe: vi.fn().mockResolvedValue(undefined),
+    // Dukkan kapasite kilidi (`withShopCapacityLock`).
+    $executeRaw: vi.fn().mockResolvedValue(1),
   };
   return {
     mockTx,
