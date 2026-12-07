@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "نستخدم موقعك لعرض نقاط حفظ الأمتعة القريبة منك.",
+    "NSCameraUsageDescription": "نستخدم الكاميرا لمسح رمز QR الخاص بحجز الضيف ولتصوير حالة الحقائب عند التسليم.",
+    "NSFaceIDUsageDescription": "نستخدم Face ID لفتح قفل التطبيق.",
+    "NSCalendarsUsageDescription": "نضيف موعدي تسليم أمتعة حجزك واستلامها إلى تقويمك.",
+    "NSCalendarsWriteOnlyAccessUsageDescription": "نضيف موعدي تسليم أمتعة حجزك واستلامها إلى تقويمك."
+  }
+}

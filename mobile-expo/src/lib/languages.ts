@@ -14,6 +14,8 @@ export const APP_LANGUAGES = [
   // Gregoryen takvim + Latin rakam: takvim izgarasi Gregoryen ve {{count}} gibi degiskenler
   // Latin basiliyor; varsayilan fa-IR Hicri-i Semsi ve Farsca rakamla ikisini de bozardi.
   { value: "fa", label: "فارسی", intl: "fa-IR-u-ca-gregory-nu-latn", site: "fa" },
+  // Bolgesiz `ar`: `ar-SA` Hicri takvim, `ar-EG` Arap-Hint rakam secer. Web `ar` ile ayni.
+  { value: "ar", label: "العربية", intl: "ar-u-ca-gregory-nu-latn", site: "ar" },
 ] as const;
 
 export type AppLanguage = (typeof APP_LANGUAGES)[number]["value"];

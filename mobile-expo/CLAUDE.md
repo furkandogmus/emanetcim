@@ -56,7 +56,7 @@ API adresi derleme anında: `EXPO_PUBLIC_API_BASE_URL` (varsayılan emülatör i
   ile denetlenir. Yol çevirisi `+native-intent.tsx` → `src/lib/app-link-path.ts`. Doğrulama
   dosyaları sunucuda `ANDROID_APP_LINK_SHA256` ve `APPLE_TEAM_ID` ile açılır
   (`../src/lib/app-links.ts`); boşken 404 döner ve bağlantı tarayıcıda açılır.
-- **Farsça sağdan sola** (`src/lib/rtl.ts`): yön uygulama dilinden gelir, dil değişince yeniden
+- **Farsça ve Arapça sağdan sola** (`src/lib/rtl.ts`): yön uygulama dilinden gelir, dil değişince yeniden
   yükler. `expo-localization` `supportsRTL` bilerek kapalı (iOS her açılışta cihaz yönüne
   döndürüyor). Yöne bağlı ikon `style={flipInRtl}`. `left`/`right` stilleri ve `textAlign` RTL'de iki
   platformda da (Fabric) çevrilir: `"right"` RTL'de sola hizalar, elle ters çevirme.

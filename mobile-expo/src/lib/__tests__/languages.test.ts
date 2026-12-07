@@ -71,3 +71,39 @@ describe("fa tarih ve sayi", () => {
     expect(JSON.stringify(require("@/locales/fa.json"))).not.toMatch(/[۰-۹٠-٩]/);
   });
 });
+
+describe("ar", () => {
+  it("Arapca telefon Arapca acilir; site ve e-posta ar", () => {
+    expect(deviceLanguage(["ar"])).toBe("ar");
+    expect(deviceLanguage(["es", "ar", "en"])).toBe("ar");
+    expect(languageInfo("ar")).toMatchObject({ site: "ar", label: "العربية" });
+  });
+
+  it("alti cogul bicimi de cevrili ve sayi metinde", () => {
+    const ar = i18n.getFixedT("ar");
+    // 0 zero, 1 one, 2 two, 3 few, 11 many, 100 other
+    const forms = [0, 1, 2, 3, 11, 100].map((count) => ar("common.day", { count }));
+    for (const f of forms) expect(f).not.toContain("common.day");
+    expect(new Set(forms).size).toBeGreaterThanOrEqual(4);
+    expect(ar("common.day", { count: 3 })).toContain("3");
+    expect(ar("common.day", { count: 11 })).toContain("11");
+  });
+});
+
+describe("ar tarih ve sayi", () => {
+  it("Gregoryen takvim ve Latin rakam; Hicri ve Arap-Hint rakam degil", () => {
+    const intl = languageInfo("ar").intl;
+    const s = new Intl.DateTimeFormat(intl, { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(
+      new Date("2026-11-24T12:00:00Z"),
+    );
+    expect(s).toContain("2026");
+    expect(s).toContain("24");
+    expect(s).not.toMatch(/[٠-٩]/);
+    expect(new Intl.NumberFormat(intl).format(1234)).toMatch(/1.?234/);
+  });
+
+  it("ar.json yalniz Latin rakam tasir", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    expect(JSON.stringify(require("@/locales/ar.json"))).not.toMatch(/[۰-۹٠-٩]/);
+  });
+});
