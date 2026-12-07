@@ -7,41 +7,41 @@ datasource db {
 }
 
 model User {
-  id                       String                   @id @default(uuid())
-  role                     Role                     @default(GUEST)
-  email                    String?                  @unique
+  id                       String                     @id @default(uuid())
+  role                     Role                       @default(GUEST)
+  email                    String?                    @unique
   emailVerified            DateTime?
   image                    String?
-  phone                    String?                  @unique
-  partnerLeadsConverted    PartnerLead[]            @relation("PartnerLeadConvertedBy")
-  partnerLeadsAsPartner    PartnerLead[]            @relation("PartnerLeadConvertedUser")
+  phone                    String?                    @unique
+  partnerLeadsConverted    PartnerLead[]              @relation("PartnerLeadConvertedBy")
+  partnerLeadsAsPartner    PartnerLead[]              @relation("PartnerLeadConvertedUser")
   name                     String?
   /// bcrypt hash; OAuth-only kullanıcılarda null
   passwordHash             String?
-  isBanned                 Boolean                  @default(false)
+  isBanned                 Boolean                    @default(false)
   /// JWT token sürümü — şifre değişikliğinde artırılır, eski token'lar geçersiz olur
-  tokenVersion             Int                      @default(0)
+  tokenVersion             Int                        @default(0)
   lastIp                   String?
   /// Test/ekip hesabı (maestro, ortaklar, kendi hesaplarımız). Admin kullanıcı
   /// listesinde "gerçek kullanıcı" sayısından ayrılır; hesabın davranışını değiştirmez.
-  isTest                   Boolean                  @default(false)
+  isTest                   Boolean                    @default(false)
   /// Inceleme (App Review) hesabi: `Shop.isTest` dukkanlarini da gorur ve rezerve
   /// eder. `isTest`ten AYRI: o el ile verilen etiket, davranisi degistirmez.
-  reviewSandbox            Boolean                  @default(false)
-  createdAt                DateTime                 @default(now())
-  updatedAt                DateTime                 @updatedAt
+  reviewSandbox            Boolean                    @default(false)
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
   /// Referans kodu: misafire ya da esnafa verilebilir. Misafirde yeni
   /// rezervasyonda indirim sağlar (`referralCode` alanı Booking'de); esnafta
   /// yeni bir esnaf başvurusunu davet edene bağlar (`referredByPartnerId`).
-  referralCode             String?                  @unique
+  referralCode             String?                    @unique
   /// Bu esnabı davet eden esnafın User.id'si (varsa). İlişki bilerek yok —
   /// davet eden hesap silinse de bu kayıt kalmalı. Ödül mekanizması henüz
   /// otomatik değil (bkz. 2026-08-23 kod taramasi (docs/KOD_TARAMA_2026-08-23.md, git gecmisinde)) — bilinçli iş kararı
   /// bekliyor; şimdilik yalnızca atıf kaydediliyor.
   referredByPartnerId      String?
   accounts                 Account[]
-  adminRoleChangeRequested AdminRoleChangeRequest[] @relation("AdminRoleChangeRequester")
-  adminRoleChangeTargets   AdminRoleChangeRequest?  @relation("AdminRoleChangeTarget")
+  adminRoleChangeRequested AdminRoleChangeRequest[]   @relation("AdminRoleChangeRequester")
+  adminRoleChangeTargets   AdminRoleChangeRequest?    @relation("AdminRoleChangeTarget")
   bookings                 Booking[]
   legalAcceptances         LegalAcceptance[]
   pushSubscriptions        PushSubscription[]
@@ -54,12 +54,16 @@ model User {
   affiliate                Affiliate?
   accountDeletionRequest   AccountDeletionRequest?
   reviewReports            ReviewReport[]
-  reviewBlocks             ReviewBlock[]            @relation("ReviewBlocker")
-  reviewBlockedBy          ReviewBlock[]            @relation("ReviewBlocked")
-  shopMemberships          ShopMember[]             @relation("ShopMemberUser")
-  shopMembersInvited       ShopMember[]             @relation("ShopMemberInviter")
-  shopInvitesSent          ShopInvite[]             @relation("ShopInviteInviter")
-  bagPhotosUploaded        BagPhoto[]               @relation("BagPhotoUploader")
+  reviewBlocks             ReviewBlock[]              @relation("ReviewBlocker")
+  reviewBlockedBy          ReviewBlock[]              @relation("ReviewBlocked")
+  shopMemberships          ShopMember[]               @relation("ShopMemberUser")
+  shopMembersInvited       ShopMember[]               @relation("ShopMemberInviter")
+  shopInvitesSent          ShopInvite[]               @relation("ShopInviteInviter")
+  bagPhotosUploaded        BagPhoto[]                 @relation("BagPhotoUploader")
+  bookingMessagesSent      BookingMessage[]           @relation("BookingMessageSender")
+  bookingThreadStates      BookingThreadParticipant[]
+  bookingMessageReports    BookingMessageReport[]
+  bookingMessageBlocks     BookingMessageBlock[]      @relation("BookingMessageBlockGuest")
 
   @@index([email])
 }
@@ -156,7 +160,7 @@ model MobileLoginCode {
 }
 
 model Shop {
-  id                  String              @id @default(uuid())
+  id                  String                @id @default(uuid())
   ownerId             String
   name                String
   address             String?
@@ -164,32 +168,32 @@ model Shop {
   description         String?
   latitude            Float?
   longitude           Float?
-  capacity            Int                 @default(10)
-  isActive            Boolean             @default(false)
+  capacity            Int                   @default(10)
+  isActive            Boolean               @default(false)
   /// Admin onay zamani. NULL + isActive=false + rezervasyonsuz = bekleyen basvuru.
   /// Pasife alinmis canli dukkan basvuru SAYILMAZ (reddet = silme, cascade).
   approvedAt          DateTime?
-  rating              Float?              @default(0.0)
-  pricePerDay         Decimal             @default(250) @db.Decimal(12, 2)
-  pricePerHour        Decimal             @default(10) @db.Decimal(12, 2)
-  timezone            String              @default("Europe/Istanbul")
-  hasRestroom         Boolean             @default(false)
-  hasCctv             Boolean             @default(false)
-  hasClimateControl   Boolean             @default(false)
-  acceptsLargeItems   Boolean             @default(false)
-  open247             Boolean             @default(false)
-  openingTime         String?             @default("09:00")
-  closingTime         String?             @default("20:00")
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  rating              Float?                @default(0.0)
+  pricePerDay         Decimal               @default(250) @db.Decimal(12, 2)
+  pricePerHour        Decimal               @default(10) @db.Decimal(12, 2)
+  timezone            String                @default("Europe/Istanbul")
+  hasRestroom         Boolean               @default(false)
+  hasCctv             Boolean               @default(false)
+  hasClimateControl   Boolean               @default(false)
+  acceptsLargeItems   Boolean               @default(false)
+  open247             Boolean               @default(false)
+  openingTime         String?               @default("09:00")
+  closingTime         String?               @default("20:00")
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
   city                String?
   district            String?
-  sealLeadTimeDays    Int                 @default(3)
-  sealReorderPoint    Int                 @default(15)
+  sealLeadTimeDays    Int                   @default(3)
+  sealReorderPoint    Int                   @default(15)
   /// Doğrulanmış dükkan rozeti (güven & güvenilirlik)
-  isVerified          Boolean             @default(false)
+  isVerified          Boolean               @default(false)
   /// Ortalama yanıt süresi (dakika cinsinden)
-  responseTimeMinutes Int?                @default(0)
+  responseTimeMinutes Int?                  @default(0)
   /// Test/demo kaydı. Kamuya açık hiçbir listede, aramada veya istatistikte görünmez.
   ///
   /// NEDEN: 2026-08-22'de Türkiye'de bulunabilen üç dükkandan biri kişisel bir test
@@ -197,7 +201,7 @@ model Shop {
   /// `isActive = false` yapmak da işe yaramıyordu: dükkanın 5 rezervasyonu var ve
   /// kapatmak esnaf akışlarını bozuyor. Doğru ayrım "aktif mi" değil, "gerçek mi".
   /// Filtre tek yerde: `src/lib/public-shop-filter.ts` (P1-4).
-  isTest              Boolean             @default(false)
+  isTest              Boolean               @default(false)
   /// Talep testi noktasi: aramada ve haritada GORUNUR, rezervasyona KAPALIDIR.
   ///
   /// NEDEN: bir sehirde esnafla anlasmadan once orada musteri olup olmadigini
@@ -211,7 +215,7 @@ model Shop {
   /// rezervasyon URETMEZ -- kimse olmayan bir adrese gonderilmez. Kural tek
   /// yerde: `src/lib/public-shop-filter.ts` -> `OPERATING_SHOP_FILTER`, ve
   /// sunucu tarafi kapisi `createInitialBooking` icinde.
-  isPrelaunch         Boolean             @default(false)
+  isPrelaunch         Boolean               @default(false)
   prelaunchInterests  PrelaunchInterest[]
   prelaunchWants      PrelaunchWant[]
   bookings            Booking[]
@@ -224,8 +228,9 @@ model Shop {
   closures            ShopClosure[]
   partnerLeads        PartnerLead[]
   members             ShopMember[]
+  messageBlocks       BookingMessageBlock[]
   invites             ShopInvite[]
-  owner               User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner               User                  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   merchantProfile        MerchantProfile?
   merchantPaymentAccount MerchantPaymentAccount[]
@@ -452,6 +457,7 @@ model Booking {
   review                     Review?
   walletPassDevices          WalletPassDevice[]
   walletGoogleObject         WalletGoogleObject?
+  messageThread              BookingThread?
 
   @@unique([guestId, idempotencyKey])
   @@index([guestId])
@@ -1638,4 +1644,125 @@ model BagPhoto {
 
   @@index([bookingId, deletedAt])
   @@index([deletedAt])
+}
+
+/// Rezervasyon basina misafir <-> dukkan mesajlasmasi (2026-12-07). Mantiken rezervasyonla
+/// acilir; satir ilk okuma/gonderimde `BookingMessageService.ensureThread` ile yazilir.
+/// Hesapsiz (kapidan gelen) misafirin rezervasyonunda konusma YOKTUR.
+model BookingThread {
+  id            String                     @id @default(cuid())
+  bookingId     String                     @unique
+  createdAt     DateTime                   @default(now())
+  /// E-posta ozeti taramasi ve okunmamis sayaci bununla daralir.
+  lastMessageAt DateTime?
+  booking       Booking                    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  messages      BookingMessage[]
+  participants  BookingThreadParticipant[]
+
+  @@index([lastMessageAt])
+}
+
+enum BookingMessageSenderRole {
+  GUEST
+  PARTNER
+  ADMIN
+}
+
+/// Mesajin ORIJINALI. Ceviriler `BookingMessageTranslation`da; govde hic degismez.
+/// Hesap silinince satir kalir (dukkanin kaydi), gonderen anonimlesmis `User`a bagli kalir.
+model BookingMessage {
+  id                 String                      @id @default(cuid())
+  threadId           String
+  /// Hesap kalici silinirse (yonetici) null; anonimlestirmede satir yerinde kalir.
+  senderId           String?
+  senderRole         BookingMessageSenderRole
+  body               String
+  /// Saglayicinin algiladigi dil; algilanana kadar gonderenin arayuz dili.
+  sourceLang         String
+  sourceLangDetected Boolean                     @default(false)
+  hiddenAt           DateTime?
+  hiddenById         String?
+  hiddenReason       String?
+  /// Cozulmemis sikayet sayisi: yonetici kuyrugu bununla siralanir.
+  openReportCount    Int                         @default(0)
+  createdAt          DateTime                    @default(now())
+  thread             BookingThread               @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender             User?                       @relation("BookingMessageSender", fields: [senderId], references: [id], onDelete: SetNull)
+  translations       BookingMessageTranslation[]
+  reports            BookingMessageReport[]
+
+  @@index([threadId, createdAt])
+  @@index([openReportCount, createdAt])
+}
+
+/// (mesaj, hedef dil) basina TEK ceviri: saglayiciya her cift bir kez gider.
+model BookingMessageTranslation {
+  id         String         @id @default(cuid())
+  messageId  String
+  targetLang String
+  text       String
+  provider   String
+  /// Saglayiciya gonderilen karakter (maliyet). Aylik toplam yonetici ekraninda.
+  chars      Int
+  createdAt  DateTime       @default(now())
+  message    BookingMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, targetLang])
+  @@index([createdAt])
+}
+
+/// Katilimci basina okuma durumu. Dukkan tarafinda sahip ve her personel ayri satir.
+model BookingThreadParticipant {
+  id            String        @id @default(cuid())
+  threadId      String
+  userId        String
+  lastReadAt    DateTime?
+  /// Son okudugu arayuz dili: bildirim onizlemesi ve e-posta bu dilde.
+  locale        String?
+  /// E-posta ozeti bu andan sonraki mesajlar icin yeniden gonderilir (konusma basina pencere).
+  lastEmailedAt DateTime?
+  createdAt     DateTime      @default(now())
+  thread        BookingThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, userId])
+  @@index([userId])
+}
+
+/// Mesaj sikayeti (App Review 1.2): kullanici basina mesaj basina tek satir.
+model BookingMessageReport {
+  id         String             @id @default(cuid())
+  messageId  String
+  userId     String
+  reason     ReviewReportReason
+  note       String?
+  createdAt  DateTime           @default(now())
+  resolvedAt DateTime?
+  message    BookingMessage     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([resolvedAt, createdAt])
+}
+
+enum BookingMessageBlockSide {
+  GUEST
+  SHOP
+}
+
+/// Engelleme misafir <-> dukkan CIFTI icindir (o ciftin butun rezervasyonlari): taraflardan
+/// biri engelliyken iki taraf da yazamaz ve bildirim gitmez; gecmis okunur kalir.
+/// Yalniz engelleyen taraf kaldirir.
+model BookingMessageBlock {
+  id          String                  @id @default(cuid())
+  shopId      String
+  guestId     String
+  side        BookingMessageBlockSide
+  createdById String?
+  createdAt   DateTime                @default(now())
+  shop        Shop                    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  guest       User                    @relation("BookingMessageBlockGuest", fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, guestId, side])
+  @@index([guestId])
 }
