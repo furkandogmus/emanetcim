@@ -27,6 +27,12 @@ const UI_LOCALE_TO_BCP47: Record<string, string> = {
   fa: "fa-IR",
   ja: "ja-JP",
   ru: "ru-RU",
+  /**
+   * Bolgesiz `ar` + Latin rakam: `ar-SA` Hicri (umalqura) takvime ve Arap-Hint rakama,
+   * `ar-EG` Arap-Hint rakama duser; sunucu (Node ICU) ile tarayici farkli varsayilan
+   * secerse hidrasyon uyusmazligi olur. Mobil `ar` ile ayni: Gregoryen, 0-9.
+   */
+  ar: "ar-u-nu-latn",
 };
 
 export function bcp47ForUiLocale(locale: string): string {

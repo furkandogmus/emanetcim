@@ -82,7 +82,7 @@ describe("ham hata metni sızmıyor", () => {
       "bookingNotFound",
       "bookingStateConflict",
     ];
-    for (const loc of ["tr", "en", "de", "fr", "fa", "ja"]) {
+    for (const loc of ["tr", "en", "de", "fr", "fa", "ja", "ru", "ar"]) {
       const messages = JSON.parse(
         fs.readFileSync(`src/locales/${loc}.json`, "utf8"),
       );

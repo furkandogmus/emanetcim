@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { APP_LOCALES, DEFAULT_APP_LOCALE, type AppLocale } from "@/i18n/locales";
+import { APP_LOCALES, DEFAULT_APP_LOCALE, isRtlLocale, type AppLocale } from "@/i18n/locales";
 
 /**
  * Dile gore PWA manifest'i — tek kaynak.
@@ -49,7 +49,7 @@ export async function buildManifest(
     short_name: "BagajPark",
     description: c.description,
     lang: locale,
-    dir: locale === "fa" ? "rtl" : "ltr",
+    dir: isRtlLocale(locale) ? "rtl" : "ltr",
     start_url: `/${locale}?utm_source=pwa`,
     scope: "/",
     display: "standalone",

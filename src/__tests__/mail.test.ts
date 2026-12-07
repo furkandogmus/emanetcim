@@ -59,6 +59,7 @@ describe("mail.ts — 6 dil desteği", () => {
       ["fr", "Vérifiez votre e-mail"],
       ["ja", "メールアドレスを確認してください"],
       ["fa", "ایمیل خود را تأیید کنید"],
+      ["ar", "تأكيد بريدك الإلكتروني"],
     ])("should not fall back to Turkish for %s", async (locale, expectedSubject) => {
       const { sendVerificationEmail } = await import("@/lib/mail");
       await sendVerificationEmail("guest@example.com", "tok-1", locale);
@@ -75,6 +76,7 @@ describe("mail.ts — 6 dil desteği", () => {
       ["fr", "Réinitialisez votre mot de passe"],
       ["ja", "パスワードをリセットしてください"],
       ["fa", "رمز عبور خود را بازنشانی کنید"],
+      ["ar", "إعادة تعيين كلمة المرور"],
     ])("should not fall back to Turkish for %s", async (locale, expectedSubject) => {
       const { sendPasswordResetEmail } = await import("@/lib/mail");
       await sendPasswordResetEmail("guest@example.com", "tok-1", locale);
@@ -91,6 +93,7 @@ describe("mail.ts — 6 dil desteği", () => {
       ["fr", "Votre code de connexion"],
       ["ja", "ログインコード"],
       ["fa", "کد ورود شما"],
+      ["ar", "رمز تسجيل الدخول"],
     ])("should not fall back to Turkish for %s", async (locale, expectedSubject) => {
       const { sendMobileOtp } = await import("@/lib/mail");
       await sendMobileOtp("guest@example.com", "123456", locale);
@@ -100,9 +103,9 @@ describe("mail.ts — 6 dil desteği", () => {
       );
     });
 
-    it("wraps the Farsi email body in dir=\"rtl\"", async () => {
+    it.each(["fa", "ar"])("wraps the %s email body in dir=\"rtl\"", async (locale) => {
       const { sendMobileOtp } = await import("@/lib/mail");
-      await sendMobileOtp("guest@example.com", "123456", "fa");
+      await sendMobileOtp("guest@example.com", "123456", locale);
 
       const call = sendMock.mock.calls.at(-1)?.[0];
       expect(call.html).toContain('dir="rtl"');

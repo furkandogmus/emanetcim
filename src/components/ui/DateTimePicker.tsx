@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  ar,
   de,
   enUS,
   faIR,
@@ -44,6 +45,7 @@ const DayPicker = dynamic(
 );
 
 const LOCALE_MAP: Record<string, DateFnsLocale> = {
+  ar,
   de,
   en: enUS,
   fa: faIR,

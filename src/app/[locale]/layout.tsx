@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
+import { isRtlLocale } from "@/i18n/locales";
 import { getSiteBaseUrl } from "@/lib/site-urls";
 import { siteIdentityAttribute } from "@/lib/site-identity";
 import { openGraphLocaleForUiLocale } from "@/lib/i18n-open-graph";
@@ -245,7 +246,7 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      dir={locale === "fa" ? "rtl" : "ltr"}
+      dir={isRtlLocale(locale) ? "rtl" : "ltr"}
       /*
         Görsel kimlik anahtarı. Yokken bugünkü görünüm; `ticket`/`seal`/`shop`
         değerlerinde `globals.css`'teki ilgili blok devreye girer. Tek öznitelik

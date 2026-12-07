@@ -127,6 +127,7 @@ export default async function GuestPage({ params }: { params: Promise<{ locale: 
     ja: "ja-JP",
     fa: "fa-IR",
     ru: "ru-RU",
+    ar: "ar-u-nu-latn",
   };
   const nf = new Intl.NumberFormat(nfLocale[locale] ?? "en-US");
   const faqItems = [

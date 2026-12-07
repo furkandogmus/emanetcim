@@ -12,6 +12,7 @@ const SHORT: Record<string, string> = {
   ja: "日本語",
   fa: "فارسی",
   ru: "RU",
+  ar: "العربية",
 };
 
 export default function LocaleSwitcher() {

@@ -10,7 +10,7 @@ describe("PWA manifest", () => {
     const m = await buildManifest(locale);
     expect(m.id).toBe("/");
     expect(m.lang).toBe(locale);
-    expect(m.dir).toBe(locale === "fa" ? "rtl" : "ltr");
+    expect(m.dir).toBe(locale === "fa" || locale === "ar" ? "rtl" : "ltr");
     expect(m.start_url).toBe(`/${locale}?utm_source=pwa`);
     for (const s of m.shortcuts ?? []) {
       expect(s.url.startsWith(`/${locale}/`)).toBe(true);

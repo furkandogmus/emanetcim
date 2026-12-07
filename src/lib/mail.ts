@@ -3,6 +3,7 @@ import logger from "@/lib/logger";
 import { getSiteBaseUrl } from "@/lib/site-base-url";
 import { withTimeout } from "@/lib/async-timeout";
 import { renderEmailHtml } from "@/lib/email-template";
+import { isRtlLocale } from "@/i18n/locales";
 
 /**
  * NEDEN (2026-08-25): bu üç fonksiyon kayıt/şifre-sıfırlama/mobil-giriş
@@ -97,6 +98,13 @@ export const sendVerificationEmail = async (email: string, token: string, locale
       text: "Чтобы подтвердить аккаунт, нажмите кнопку ниже:",
       button: "Подтвердить адрес",
       footer: "Если вы не выполняли это действие, просто проигнорируйте это письмо."
+    },
+    ar: {
+      subject: "تأكيد بريدك الإلكتروني",
+      title: "مرحبًا بك في BagajPark!",
+      text: "لتأكيد حسابك، اضغط على الزر أدناه:",
+      button: "تأكيد البريد الإلكتروني",
+      footer: "إذا لم تقم بهذا الإجراء، يمكنك تجاهل هذه الرسالة بأمان."
     }
   }[locale] || {
     tr: {
@@ -116,7 +124,7 @@ export const sendVerificationEmail = async (email: string, token: string, locale
         subject: content.subject,
         text: `${content.title}\n\n${content.text}\n\n${confirmLink}\n\n${content.footer}`,
         html: `
-        <div dir="${locale === "fa" ? "rtl" : "ltr"}" style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #ffffff; color: #111827;">
+        <div dir="${isRtlLocale(locale) ? "rtl" : "ltr"}" style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #ffffff; color: #111827;">
           <h1 style="color: #ea580c;">${content.title}</h1>
           <p style="color: #374151;">${content.text}</p>
           <a href="${confirmLink}"
@@ -225,6 +233,15 @@ export const sendPasswordResetEmail = async (
       codeText: "Сбрасываете пароль в мобильном приложении? Введите этот код (действует 30 минут):",
       codeLabel: "Код сброса",
       footer: "Если вы не выполняли это действие, просто проигнорируйте это письмо."
+    },
+    ar: {
+      subject: "إعادة تعيين كلمة المرور",
+      title: "طلب إعادة تعيين كلمة المرور",
+      text: "لإعادة تعيين كلمة المرور، اضغط على الزر أدناه:",
+      button: "إعادة تعيين كلمة المرور",
+      codeText: "هل تعيد التعيين من تطبيق الهاتف؟ أدخل هذا الرمز (صالح لمدة 30 دقيقة):",
+      codeLabel: "رمز إعادة التعيين",
+      footer: "إذا لم تقم بهذا الإجراء، يمكنك تجاهل هذه الرسالة بأمان."
     }
   };
   const content = byLocale[locale as keyof typeof byLocale] ?? byLocale.tr;
@@ -316,6 +333,12 @@ export const sendMobileOtp = async (email: string, code: string, locale: string 
       title: "Ваш код для входа",
       text: "Код подтверждения для входа в мобильное приложение BagajPark:",
       footer: "Код действует 5 минут."
+    },
+    ar: {
+      subject: "رمز تسجيل الدخول",
+      title: "رمز تسجيل الدخول",
+      text: "إليك رمز التحقق لتسجيل الدخول إلى تطبيق BagajPark للهاتف:",
+      footer: "تنتهي صلاحية هذا الرمز خلال 5 دقائق."
     }
   }[locale] || {
     tr: {
@@ -334,7 +357,7 @@ export const sendMobileOtp = async (email: string, code: string, locale: string 
         subject: content.subject,
         text: `${content.title}\n\n${content.text}\n\n${code}\n\n${content.footer}`,
         html: `
-        <div dir="${locale === "fa" ? "rtl" : "ltr"}" style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 12px; background: #ffffff; color: #111827;">
+        <div dir="${isRtlLocale(locale) ? "rtl" : "ltr"}" style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 12px; background: #ffffff; color: #111827;">
           <h1 style="color: #ea580c;">${content.title}</h1>
           <p style="color: #374151; font-size: 16px;">${content.text}</p>
           <div style="background-color: #f8fafc; padding: 20px; text-align: center; border-radius: 8px; margin: 24px 0;">
@@ -469,6 +492,12 @@ const PASSWORD_SET_COPY: Record<string, { subject: string; heading: string; text
     text: "Для вашего аккаунта BagajPark установлен пароль. Теперь вы можете входить также по адресу электронной почты и паролю.",
     footer: "Если это были не вы, сразу сбросьте пароль через «Забыли пароль?» в приложении и свяжитесь с нами.",
   },
+  ar: {
+    subject: "تم تعيين كلمة مرور لحسابك",
+    heading: "تم تعيين كلمة المرور",
+    text: "تم تعيين كلمة مرور لحسابك في BagajPark. يمكنك الآن أيضًا تسجيل الدخول باستخدام بريدك الإلكتروني وكلمة المرور.",
+    footer: "إذا لم تكن أنت من قام بذلك، فأعد تعيين كلمة المرور فورًا عبر «نسيت كلمة المرور» في التطبيق وتواصل معنا.",
+  },
 };
 
 export const sendPasswordSetNotice = async (email: string, locale: string = "tr") => {
@@ -544,6 +573,12 @@ const PASSWORD_REMOVED_COPY: Record<string, { subject: string; heading: string; 
     heading: "Ваш пароль удалён",
     text: "Пароль вашего аккаунта BagajPark был установлен до подтверждения адреса электронной почты. Поскольку вы подтвердили адрес этим входом, мы в целях безопасности удалили этот пароль и завершили другие сеансы.",
     footer: "Чтобы входить по паролю, задайте новый через «Забыли пароль?» или в профиле. Вход по коду, через Google или Apple не затронут.",
+  },
+  ar: {
+    subject: "تمت إزالة كلمة المرور من حسابك",
+    heading: "تمت إزالة كلمة المرور",
+    text: "كانت كلمة المرور لحسابك في BagajPark قد عُيّنت قبل تأكيد عنوان بريدك الإلكتروني. وبما أنك أكدت العنوان الآن بتسجيل الدخول، فقد أزلنا كلمة المرور تلك وسجّلنا الخروج من الجلسات الأخرى على سبيل الاحتياط.",
+    footer: "لتسجيل الدخول بكلمة مرور، عيّن كلمة جديدة عبر «نسيت كلمة المرور» أو من ملفك الشخصي. لا يتأثر تسجيل الدخول برمز أو عبر Google أو Apple.",
   },
 };
 
@@ -624,6 +659,13 @@ const DATA_EXPORT_COPY: Record<string, { subject: string; heading: string; text:
     text: "По вашему запросу во вложенном JSON-файле собраны персональные данные, связанные с вашим аккаунтом: профиль, бронирования, отзывы, принятые документы, а также при наличии данные магазина и партнёрской программы.",
     note: "В целях безопасности IBAN и налоговые/идентификационные номера показаны только последними 4 цифрами. Не передавайте этот файл другим людям.",
     footer: "Если вы не отправляли этот запрос, смените пароль и свяжитесь с нами.",
+  },
+  ar: {
+    subject: "BagajPark: نسخة من بياناتك الشخصية",
+    heading: "بياناتك مرفقة",
+    text: "بناءً على طلبك، يحتوي ملف JSON المرفق على البيانات الشخصية المرتبطة بحسابك: الملف الشخصي والحجوزات والتقييمات والمستندات المقبولة، وكذلك عند الاقتضاء بيانات المتجر وبرنامج التسويق بالعمولة.",
+    note: "لأسباب أمنية، لا يظهر من رقم IBAN والرقم الضريبي ورقم الهوية سوى آخر 4 أرقام. لا تشارك هذا الملف مع الآخرين.",
+    footer: "إذا لم تطلب ذلك، فغيّر كلمة المرور وتواصل معنا.",
   },
 };
 

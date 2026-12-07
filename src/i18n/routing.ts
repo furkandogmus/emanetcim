@@ -13,6 +13,9 @@ import {createNavigation} from 'next-intl/navigation';
  *
  * 2026-11-24: `ru` geri eklendi (7 dil); mobil uygulamanın Rusça kullanıcısı
  * e-posta ve site bağlantılarını İngilizce alıyordu. Çeviri sıfırdan yapıldı.
+ *
+ * 2026-12-08: `ar` eklendi (8 dil), Farsçadan sonra ikinci sağdan sola dil.
+ * Yön kararı tek yerde: `isRtlLocale` (`./locales`).
  */
 import { APP_LOCALES, DEFAULT_APP_LOCALE } from './locales';
 

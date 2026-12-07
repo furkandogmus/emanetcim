@@ -14,8 +14,11 @@
  *
  * `ru` 2026-11-24'te geri geldi (mobil uygulama Rusça konuşuyordu, web ve
  * e-posta konuşmuyordu); `/ru/*` artık gerçek sayfa döner.
+ *
+ * `ar` 2026-12-08'de sıfırdan çeviriyle geri geldi (8. dil, sağdan sola);
+ * `/ar/*` artık 308 değil, gerçek sayfa döner.
  */
-export const RETIRED_LOCALES = ["es", "it", "zh", "ar", "ko", "bg", "pl"] as const;
+export const RETIRED_LOCALES = ["es", "it", "zh", "ko", "bg", "pl"] as const;
 
 const RETIRED_PREFIX = new RegExp(`^/(?:${RETIRED_LOCALES.join("|")})(/.*)?$`);
 
