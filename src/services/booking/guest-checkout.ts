@@ -24,6 +24,8 @@ import { bookingSourceService } from '@/services/BookingSourceService';
 import { notificationService } from '@/services/NotificationService';
 import { analyticsService } from '@/services/AnalyticsService';
 import { bookingService } from '@/services/BookingService';
+import { isTikTokTrackingEnabled, tiktokEventsService } from '@/services/TikTokEventsService';
+import type { MarketingAttribution } from '@/lib/booking-source';
 import {
   BookingIdempotentReplayError,
   BookingRejectedError,
@@ -58,6 +60,8 @@ export type GuestCheckoutInput = {
   posterShopId: string | null;
   /** Analitik oturum kimligi (web cerezden, mobil `user:<id>`). */
   analyticsSessionId: string;
+  /** Web: pazarlama onayi cerezi varsa dolu; mobil her zaman bos (uygulama SDK'si kapsam disi). */
+  marketing?: MarketingAttribution | null;
 };
 
 export type GuestCheckoutRejection =
@@ -147,6 +151,8 @@ export async function createGuestBooking(input: GuestCheckoutInput): Promise<Gue
   );
 
   const posterShopId = await bookingSourceService.resolvePosterShop(input.posterShopId);
+  // Bayrak kapaliysa atif kayda da yazilmaz: kapali = hic toplanmiyor.
+  const marketing = input.marketing && (await isTikTokTrackingEnabled()) ? input.marketing : null;
 
   /*
     En fazla iki tur: kupon secildiyse ama transaction icinde hak alinamadiysa
@@ -203,6 +209,7 @@ export async function createGuestBooking(input: GuestCheckoutInput): Promise<Gue
           initialStatus: 'APPROVED',
           source: posterShopId ? 'poster' : input.carrier,
           sourceShopId: posterShopId,
+          marketing,
           claimCouponId: discounts.couponId,
         },
       );
@@ -219,7 +226,7 @@ export async function createGuestBooking(input: GuestCheckoutInput): Promise<Gue
       throw e;
     }
 
-    notifyCreated(input, booking, totalPrice, shop);
+    notifyCreated(input, booking, totalPrice, shop, marketing);
     return { ok: true, booking, replay: false, posterAttributed: !!posterShopId };
   }
   // Ikinci tur kuponsuz oldugu icin buraya dusulmez; tip icin.
@@ -235,6 +242,7 @@ function notifyCreated(
   booking: Booking,
   totalPrice: number,
   shop: { name: string; owner: { phone: string | null } },
+  marketing: MarketingAttribution | null,
 ): void {
   // Misafire onay (hesabin e-postasi; telefonla acilmis hesapta yok), kendi dilinde.
   if (input.guest.email) {
@@ -256,4 +264,8 @@ function notifyCreated(
     userId: input.guest.id,
     metadata: { shopId: input.shopId, source: input.carrier === 'app' ? 'mobile' : 'web' },
   });
+  // TikTok yavaslasa ya da dusse de rezervasyon coktan yazildi; istek 3 sn'de iptal edilir.
+  void tiktokEventsService
+    .trackPlaceAnOrder(booking, input.guest, marketing)
+    .catch((err) => logger.warn({ err, bookingId: booking.id }, 'tiktok_place_order_failed'));
 }

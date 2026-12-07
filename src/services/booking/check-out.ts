@@ -12,6 +12,7 @@ import { bookingEventService } from '@/services/BookingEventService';
 import { canOperateBookingAtShop } from '@/services/booking/access';
 import { notifyGuestOfHandover, type HandoverActor } from '@/services/booking/handover';
 import { affiliateService } from '@/services/AffiliateService';
+import { tiktokEventsService } from '@/services/TikTokEventsService';
 
 type CheckOutChargeSource = Parameters<
   (typeof import('@/services/PricingService'))['pricingService']['calculateEarlyRefund']
@@ -176,6 +177,13 @@ export async function checkOut(
     }).catch((err) => logger.error({ err, bookingId }, "booking_event_checked_out_failed"));
 
     notifyGuestOfHandover('checkOut', booking);
+
+    // Odeme tezgahta alindi. Zorla teslimde misafir yok, odeme kanitlanmadi: olay gitmez.
+    if (!opts.forced && booking.marketingConsentAt) {
+      void tiktokEventsService
+        .trackCompletePayment(bookingId)
+        .catch((err) => logger.warn({ err, bookingId }, 'tiktok_complete_payment_failed'));
+    }
 
     return {
       ok: true,

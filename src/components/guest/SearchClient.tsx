@@ -49,6 +49,7 @@ import {
   PLAUSIBLE_EVENTS,
   trackPlausibleEvent,
 } from "@/lib/plausible-events";
+import { TIKTOK_EVENTS, trackTikTok } from "@/lib/tiktok-pixel";
 
 /**
  * Harita AYRI BİR PARÇAYA alındı (performans).
@@ -328,6 +329,7 @@ export default function SearchClient({
             allCount: (res.all as ShopSearchHit[]).length,
             bags: requestedBags,
           });
+          trackTikTok(TIKTOK_EVENTS.Search);
         } else if (res.error?.startsWith("Errors.")) {
           toast.error(tErr(res.error.slice(7) as never));
         } else {

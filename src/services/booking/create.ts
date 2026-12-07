@@ -328,6 +328,13 @@ async function createInitialBookingOnce(data: CreateInitialBookingInput, walkIn?
             ? { guestName: walkIn.guestName, guestEmail: walkIn.guestEmail, guestPhone: walkIn.guestPhone }
             : {}),
           ...source,
+          ...(walkIn || !data.marketing
+            ? {}
+            : {
+                marketingConsentAt: data.marketing.consentAt,
+                tiktokClickId: data.marketing.tiktokClickId,
+                tiktokBrowserId: data.marketing.tiktokBrowserId,
+              }),
           // Misafirin dili: bildirimler bunu okur. Bkz. `Booking.locale`.
           locale: data.locale ?? null,
           shopId: data.shopId,

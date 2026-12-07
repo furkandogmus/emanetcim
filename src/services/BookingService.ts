@@ -97,6 +97,8 @@ export type CreateInitialBookingInput = {
   source?: BookingSource;
   /** `source = poster` iken afisin dukkani. */
   sourceShopId?: string | null;
+  /** TikTok pazarlama atfi; yalnizca onay + `tiktok_tracking` bayragi acikken dolu gelir. */
+  marketing?: { consentAt: Date; tiktokClickId: string | null; tiktokBrowserId: string | null } | null;
 };
 
 export type ModifyBookingInput = {

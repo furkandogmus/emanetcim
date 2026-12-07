@@ -24,6 +24,7 @@ import BrandMark from "@/components/common/BrandMark";
 import FieldError from "@/components/common/FieldError";
 import { useFieldErrors } from "@/lib/hooks/useFieldErrors";
 import { withAuthCallback } from "@/lib/auth-callback-url";
+import { TIKTOK_EVENTS, trackTikTok } from "@/lib/tiktok-pixel";
 
 type RegisterField = 'email' | 'phone';
 
@@ -144,7 +145,10 @@ export default function RegisterPage() {
     try {
       if (activeTab === 'GUEST') {
         const res = await registerGuestAction(guestData);
-        if (res.success) setSuccess(true);
+        if (res.success) {
+          trackTikTok(TIKTOK_EVENTS.CompleteRegistration);
+          setSuccess(true);
+        }
         else fail(res.error, translateServerError(res.error));
       } else {
         const strictPhonePattern = /^05\d{2}\s\d{3}\s\d{2}\s\d{2}$/;

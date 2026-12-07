@@ -32,6 +32,7 @@ import {
   PLAUSIBLE_EVENTS,
   trackPlausibleEvent,
 } from "@/lib/plausible-events";
+import { TIKTOK_EVENTS, trackTikTok } from "@/lib/tiktok-pixel";
 import { TrustBadges } from "@/components/common/TrustBadge";
 import FavoriteButton from "@/components/guest/FavoriteButton";
 import ShopGallery from "@/components/guest/ShopGallery";
@@ -173,6 +174,7 @@ export default function ShopDetailClient({
 
   useEffect(() => {
     trackPlausibleEvent(PLAUSIBLE_EVENTS.ShopViewed, { shopId: shop.id });
+    trackTikTok(TIKTOK_EVENTS.ViewContent, { content_id: shop.id, content_type: "product" });
   }, [shop.id]);
 
   useSwipeBack({ onSwipeBack: () => router.push("/search") });

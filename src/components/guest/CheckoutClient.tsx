@@ -47,6 +47,8 @@ import {
   PLAUSIBLE_EVENTS,
   trackPlausibleEvent,
 } from "@/lib/plausible-events";
+import { TIKTOK_EVENTS, trackTikTok } from "@/lib/tiktok-pixel";
+import { placeOrderEventId } from "@/lib/marketing-consent";
 import { useKeyboardAware } from "@/lib/hooks/useKeyboardAware";
 import WebPushOptIn from "@/components/WebPushOptIn";
 import StayDaysPicker from "@/components/guest/StayDaysPicker";
@@ -168,6 +170,7 @@ export default function CheckoutClient({
 
   useEffect(() => {
     trackPlausibleEvent(PLAUSIBLE_EVENTS.CheckoutStarted, { shopId });
+    trackTikTok(TIKTOK_EVENTS.InitiateCheckout, { content_id: shopId, content_type: "product", currency: "TRY" });
   }, [shopId]);
 
   /*
@@ -396,6 +399,12 @@ export default function CheckoutClient({
       if (referralActive) clearReferralCode();
       setBookingId(result.bookingId);
       trackPlausibleEvent(PLAUSIBLE_EVENTS.BookingCreated, { shopId });
+      // Sunucu ayni `event_id` ile gonderir; TikTok ikisini tek olay sayar.
+      trackTikTok(
+        TIKTOK_EVENTS.PlaceAnOrder,
+        { value: result.totalPrice, currency: "TRY", content_id: shopId, content_type: "product" },
+        placeOrderEventId(result.bookingId),
+      );
       if ("qrCodeToken" in result && result.qrCodeToken) {
         QRCode.toDataURL(result.qrCodeToken, { width: 220, margin: 2 })
           .then(setQrDataUrl)
