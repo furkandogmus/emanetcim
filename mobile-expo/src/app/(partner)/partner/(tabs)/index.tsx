@@ -49,7 +49,8 @@ function bucket(b: PartnerBooking): Tab {
 
 export default function PartnerBookingsScreen() {
   const { t } = useTranslation();
-  const query = usePartnerBookings(useIsFocused());
+  const focused = useIsFocused();
+  const query = usePartnerBookings(focused);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("today");
   const [search, setSearch] = useState("");
@@ -58,7 +59,7 @@ export default function PartnerBookingsScreen() {
   // Gecmis sekmesi eskiden son 100 kayitta sessizce bitiyordu. Dokunulana kadar istek yok.
   const [olderStart, setOlderStart] = useState<string | null>(null);
   const older = usePartnerOlderBookings(olderStart);
-  const messaging = usePartnerMessaging();
+  const messaging = usePartnerMessaging(focused);
 
   function refreshAll() {
     void query.refetch();

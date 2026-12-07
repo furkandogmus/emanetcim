@@ -18,6 +18,7 @@ import {
   type ChatState,
 } from "../booking-chat";
 import { errorMessage } from "../errors";
+import { newIdempotencyKey } from "../idempotency";
 import i18n from "../i18n";
 import type {
   AdminBookingMessages,
@@ -36,8 +37,16 @@ type Side = "guest" | "partner";
 export const messageUnreadKey = (side: Side) =>
   side === "guest" ? (["bookings", "messageUnread"] as const) : (["partner", "messageUnread"] as const);
 
-/** Uc kapaliysa (404 `feature_disabled`) `null`: rozet ve giris noktasi cizilmez. */
-export function useMessageUnread(side: Side, enabled: boolean) {
+const UNREAD_POLL_MS = 60_000;
+/** Uc kapali dediyse (data === null) uzun sure yeniden sorulmaz; on plana donus da tetiklemez. */
+const DISABLED_STALE_MS = 10 * 60_000;
+
+/**
+ * Rozet sayilari. Uc kapaliysa (404 `feature_disabled`) `null` ve aralik DURUR: bayrak kapaliyken
+ * her esnaf cihazi dakikada bir istek atiyordu (QA, PR #260). `polling` cagiran ekranin odagi
+ * (`usePartnerBookings(polling)` deseni): acik sohbetin altinda ya da baska sekmede yoklamaz.
+ */
+export function useMessageUnread(side: Side, enabled: boolean, polling: boolean) {
   return useQuery({
     queryKey: messageUnreadKey(side),
     queryFn: async () => {
@@ -49,35 +58,36 @@ export function useMessageUnread(side: Side, enabled: boolean) {
       }
     },
     enabled,
-    staleTime: 15_000,
-    refetchInterval: 60_000,
+    staleTime: (q) => (q.state.data === null ? DISABLED_STALE_MS : 15_000),
+    refetchInterval: (q) => (!polling || q.state.data === null ? false : UNREAD_POLL_MS),
   });
 }
 
-/** Misafir: bayrak misafirin kimligiyle degerlendirilir, sunucunun rezervasyon karariyla ayni. */
-export function useGuestMessaging() {
+/** Misafir rozetleri: bayrak misafirin kimligiyle degerlendirilir; kapaliyken istek yok. */
+export function useGuestMessaging(polling: boolean) {
   const enabled = useFeatureFlag(BOOKING_MESSAGING_FLAG);
-  const data = useMessageUnread("guest", enabled).data;
+  const data = useMessageUnread("guest", enabled, polling).data;
   const unread = useMemo(() => unreadMap(data), [data]);
   return { enabled, unread };
 }
 
 /**
- * Esnaf/personel: sunucu bayragi rezervasyon basina MISAFIR uzerinden degerlendirir, esnafin
- * kendi bayragi yanlis cevap verebilir. Rozet ucu bayrak birine bile aciksa 200 doner; giris
- * noktasi o zaman gorunur, kapali rezervasyonda sohbet ekrani bunu soyler.
+ * Esnaf/personel rozetleri. Sunucu bayragi rezervasyon basina misafir uzerinden degerlendirir;
+ * esnafin kendi bayragi yanlis cevap verebilir, o yuzden bayrak sorulmaz, uc kendisi soyler.
+ * Giris noktasi rozetten degil rezervasyonun `messagingEnabled` alanindan.
  */
-export function usePartnerMessaging() {
-  const flag = useFeatureFlag(BOOKING_MESSAGING_FLAG);
+export function usePartnerMessaging(polling: boolean) {
   const { state } = useAuth();
-  const data = useMessageUnread("partner", state.status === "signedIn").data;
+  const data = useMessageUnread("partner", state.status === "signedIn", polling).data;
   const unread = useMemo(() => unreadMap(data), [data]);
-  return { enabled: flag || data != null, unread, total: data?.total ?? 0 };
+  return { unread, total: data?.total ?? 0 };
 }
 
 export type PendingMessage = {
   localId: string;
   body: string;
+  /** Bekleyen mesaj basina bir kez uretilir; tekrar denemede ayni gider, sunucu ikinci satir acmaz. */
+  idempotencyKey: string;
   status: "sending" | "failed";
   error?: string;
   /** Tekrar denemek ise yaramaz (uzunluk, kapanmis konusma). */
@@ -114,7 +124,7 @@ export function useBookingChat(bookingId: string) {
   );
 
   const load = useCallback(
-    async (kind: "initial" | "poll") => {
+    async (kind: "initial" | "poll", overflow = false) => {
       if (inFlight.current) return;
       const cursor = chatRef.current.cursor;
       if (kind === "poll" && !cursor) return;
@@ -123,7 +133,7 @@ export function useBookingChat(bookingId: string) {
       try {
         const res = await fetchThread(kind === "poll" && cursor ? { after: cursor } : {});
         lastFetchAt.current = Date.now();
-        setChat((prev) => applyThreadResponse(prev, res, kind));
+        setChat((prev) => applyThreadResponse(prev, res, kind === "initial" && overflow ? "reset" : kind));
         setStatus("ready");
         setLoadError(null);
         // Ortusen pencerede 100'den fazla mesaj: arada bosluk kalmasin, bastan oku.
@@ -138,7 +148,7 @@ export function useBookingChat(bookingId: string) {
       } finally {
         inFlight.current = false;
       }
-      if (reload) await load("initial");
+      if (reload) await load("initial", true);
     },
     [fetchThread],
   );
@@ -194,12 +204,13 @@ export function useBookingChat(bookingId: string) {
   }, [pollable, focused, foreground, pollMs, load]);
 
   const deliver = useCallback(
-    async (localId: string, body: string) => {
+    async (localId: string, body: string, idempotencyKey: string) => {
       setPending((p) => p.map((m) => (m.localId === localId ? { ...m, status: "sending", error: undefined } : m)));
       try {
         const res = await api<{ message: BookingMessage }>(`/bookings/${bookingId}/messages`, {
           method: "POST",
           body: { body, lang: i18n.language },
+          headers: { "Idempotency-Key": idempotencyKey },
         });
         setPending((p) => p.filter((m) => m.localId !== localId));
         setChat((prev) => appendSent(prev, res.message));
@@ -223,8 +234,9 @@ export function useBookingChat(bookingId: string) {
       const body = raw.trim();
       if (!body) return;
       const localId = `local-${++localSeq}`;
-      setPending((p) => [...p, { localId, body, status: "sending" }]);
-      void deliver(localId, body);
+      const idempotencyKey = newIdempotencyKey();
+      setPending((p) => [...p, { localId, body, idempotencyKey, status: "sending" }]);
+      void deliver(localId, body, idempotencyKey);
     },
     [deliver],
   );
@@ -232,7 +244,7 @@ export function useBookingChat(bookingId: string) {
   const retry = useCallback(
     (localId: string) => {
       const m = pending.find((x) => x.localId === localId);
-      if (m && m.status === "failed") void deliver(localId, m.body);
+      if (m && m.status === "failed") void deliver(localId, m.body, m.idempotencyKey);
     },
     [pending, deliver],
   );

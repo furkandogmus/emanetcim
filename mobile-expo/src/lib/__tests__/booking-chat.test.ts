@@ -116,6 +116,23 @@ describe("applyThreadResponse", () => {
     expect(ids(late)).toContain("late");
   });
 
+  it("overflow reload (reset) drops the gapped set, keeps hasOlder open so paging back fills the gap", () => {
+    // Tum gecmis yuklu (hasOlder false), sonra bir yoklama tasti: en yeni sayfa 2 ile 50 arasini atliyor.
+    const allLoaded = { ...first, hasOlder: false };
+    const reset = applyThreadResponse(
+      allLoaded,
+      thread([msg("50", "2026-12-08T10:05:00.000Z"), msg("51", "2026-12-08T10:05:01.000Z")], {
+        nextAfter: "2026-12-08T10:05:30.000Z",
+        hasMore: false,
+      }),
+      "reset",
+    );
+    expect(ids(reset)).toEqual(["50", "51"]);
+    expect(reset.hasOlder).toBe(true);
+    expect(reset.cursor).toBe("2026-12-08T10:05:30.000Z");
+    expect(olderCursor(reset)).toBe("2026-12-08T10:05:00.000Z");
+  });
+
   it("the cursor never moves backwards", () => {
     const s = applyThreadResponse(first, thread([], { nextAfter: "2026-12-08T09:00:00.000Z" }), "poll");
     expect(s.cursor).toBe("2026-12-08T10:00:00.000Z");

@@ -2582,6 +2582,10 @@
       "empty": "Boş mesaj gönderilemez.",
       "too_long": "Mesaj en fazla 2000 karakter olabilir.",
       "invalid_reason": "Bir neden seçin.",
+      "invalid_before": "Eski mesajlar yüklenemedi. Konuşmayı yenileyin.",
+      "invalid_after": "Yeni mesajlar alınamadı. Konuşmayı yenileyin.",
+      "invalid_data": "İstek geçersiz. Tekrar deneyin.",
+      "idempotency_conflict": "Bu mesaj gönderilemedi. Yeniden yazıp tekrar deneyin.",
       "generic": "Mesaj gönderilemedi. Tekrar deneyin."
     },
     "adminReadNotice": "Yönetici görünümü: her açılış denetim kaydına yazılır. Mesajlar salt okunur; yalnızca gizleme yapılabilir.",

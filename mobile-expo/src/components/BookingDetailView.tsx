@@ -305,7 +305,7 @@ export function BookingDetailView({ id, mode }: { id: string; mode: "guest" | "p
           <BagPhotos bookingId={b.id} audience="operator" />
         ) : null}
         {mode === "partner" ? <GuestContact phone={b.guestPhone} /> : null}
-        {mode === "partner" ? <BookingChatEntry bookingId={b.id} mode="partner" /> : null}
+        {mode === "partner" ? <BookingChatEntry bookingId={b.id} mode="partner" enabled={b.messagingEnabled === true} /> : null}
         {mode === "partner" ? (
           <BagRevisionCard key={`rev-${b.status}-${b.bagCountS}-${b.bagCountM}-${b.bagCountXl}`} booking={b} />
         ) : null}
@@ -313,7 +313,7 @@ export function BookingDetailView({ id, mode }: { id: string; mode: "guest" | "p
 
         {mode === "guest" ? (
           <View style={{ gap: space.md }}>
-            <BookingChatEntry bookingId={b.id} mode="guest" />
+            <BookingChatEntry bookingId={b.id} mode="guest" enabled={b.messagingEnabled === true} />
             {isActiveBooking(b) && b.shopAddress ? (
               <View style={styles.address}>
                 <AppText variant="label">{t("bookings.address")}</AppText>

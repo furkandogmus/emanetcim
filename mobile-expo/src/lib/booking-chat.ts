@@ -73,8 +73,25 @@ function laterCursor(a: string | null, b: string): string {
  * - `older`: `?before=` yaniti imleci ILERLETMEZ. Onun `nextAfter`i "simdi - 30 sn"dir;
  *   son yoklamadan bu yana gelen ama bu sayfada olmayan mesajlar atlanirdi.
  */
-export function applyThreadResponse(state: ChatState, res: BookingThread, kind: "initial" | "poll" | "older"): ChatState {
+/**
+ * `reset`: yoklama tasti (`hasMore`) ve en yeni sayfa yeniden okundu. Eldeki mesajlarla yeni
+ * sayfa arasinda bosluk olabilir; ikisini birlestirmek boslugu gizler. Yeni sayfa tek basina
+ * kalir, "daha eski" acik kalir ve geri sayfalama boslugu doldurur.
+ */
+export function applyThreadResponse(
+  state: ChatState,
+  res: BookingThread,
+  kind: "initial" | "poll" | "older" | "reset",
+): ChatState {
   const { messages: incoming, ...meta } = res;
+  if (kind === "reset") {
+    return {
+      thread: meta,
+      messages: mergeMessages([], incoming),
+      cursor: laterCursor(state.cursor, res.nextAfter),
+      hasOlder: true,
+    };
+  }
   const messages = mergeMessages(state.messages, incoming);
   if (kind === "older") {
     return { ...state, thread: meta, messages, hasOlder: res.hasMore };

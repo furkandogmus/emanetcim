@@ -2582,6 +2582,10 @@
       "empty": "Leere Nachrichten können nicht gesendet werden.",
       "too_long": "Eine Nachricht darf höchstens 2000 Zeichen lang sein.",
       "invalid_reason": "Wählen Sie einen Grund.",
+      "invalid_before": "Ältere Nachrichten konnten nicht geladen werden. Aktualisiere die Unterhaltung.",
+      "invalid_after": "Neue Nachrichten konnten nicht geladen werden. Aktualisiere die Unterhaltung.",
+      "invalid_data": "Die Anfrage war ungültig. Bitte versuche es erneut.",
+      "idempotency_conflict": "Diese Nachricht konnte nicht gesendet werden. Gib sie erneut ein und versuche es noch einmal.",
       "generic": "Die Nachricht konnte nicht gesendet werden. Bitte erneut versuchen."
     },
     "adminReadNotice": "Administratoransicht: Jedes Öffnen wird im Prüfprotokoll erfasst. Nachrichten sind schreibgeschützt; nur Ausblenden ist möglich.",

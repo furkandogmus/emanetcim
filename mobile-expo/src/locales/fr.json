@@ -2616,6 +2616,10 @@
       "empty": "Impossible d'envoyer un message vide.",
       "too_long": "Un message peut contenir au maximum 2000 caractères.",
       "invalid_reason": "Choisissez un motif.",
+      "invalid_before": "Impossible de charger les messages plus anciens. Actualisez la conversation.",
+      "invalid_after": "Impossible de charger les nouveaux messages. Actualisez la conversation.",
+      "invalid_data": "La requête n'est pas valide. Veuillez réessayer.",
+      "idempotency_conflict": "Ce message n'a pas pu être envoyé. Saisissez-le à nouveau et réessayez.",
       "generic": "Le message n'a pas pu être envoyé. Réessayez."
     },
     "adminReadNotice": "Vue administrateur : chaque ouverture est inscrite au journal d'audit. Les messages sont en lecture seule ; seul le masquage est possible.",
