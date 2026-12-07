@@ -28,7 +28,7 @@ const m = vi.hoisted(() => {
       mobileInstall: { deleteMany: ok() },
       shopMember: { deleteMany: ok() },
       bookingThreadParticipant: { deleteMany: ok() },
-      bookingMessageReport: { deleteMany: ok() },
+      bookingMessageReport: { deleteMany: ok(), findMany: vi.fn(async () => []) },
       bookingMessageBlock: { deleteMany: ok() },
       bagPhoto: { updateMany: ok() },
       shopInvite: { deleteMany: ok() },
