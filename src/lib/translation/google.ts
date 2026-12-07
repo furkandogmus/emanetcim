@@ -1,5 +1,5 @@
 import { fetchWithTimeout } from "@/lib/async-timeout";
-import type { TranslationItem, TranslationProvider } from "./types";
+import { TranslationAccessDeniedError, type TranslationItem, type TranslationProvider } from "./types";
 
 /**
  * Google Cloud Translation - Basic (v2) REST.
@@ -42,6 +42,11 @@ export class GoogleTranslationProvider implements TranslationProvider {
       TIMEOUT_MS,
       "google_translate",
     );
+    if (res.status === 403) {
+      // Anahtar Cloud Translation API'ye ve sunucu EIP'sine kisitli: baska yerden (dev, CI) 403 ACCESS_DENIED.
+      const detail = (await res.text().catch(() => "")).slice(0, 300);
+      throw new TranslationAccessDeniedError(detail);
+    }
     if (!res.ok) throw new Error(`google_translate_http_${res.status}`);
     const json = (await res.json()) as GoogleResponse;
     const rows = json.data?.translations;
