@@ -1564,7 +1564,8 @@
     "paymentsNote": "Cartes via service provider (sécurisé). Pas d’espèces. Portefeuilles (Apple/Google Pay, PayPal) prévus avec service provider.",
     "securityNote": "Les réservations et données personnelles sont protégées par SSL.",
     "sitemap": "Plan du site",
-    "legalNavLabel": "Liens juridiques"
+    "legalNavLabel": "Liens juridiques",
+    "cookiePreferences": "Préférences cookies"
   },
   "Contact": {
     "title": "Contactez-nous",
@@ -1591,7 +1592,7 @@
   "KVKK": {
     "badge": "CONFIANCE",
     "title": "Avis de confidentialité",
-    "lastUpdated": "03.04.2024",
+    "lastUpdated": "07.12.2026",
     "importantSummary": "Vos données sont en sécurité.",
     "q1": "1. Responsable du traitement des données",
     "entityLabelTradeName": "Marque",
@@ -1603,11 +1604,11 @@
     "entityLabelKep": "Adresse KEP",
     "entityLabelEmail": "E-mail pour les demandes",
     "q2": "2. Objectifs",
-    "a2": "Performance du service et obligations légales.",
+    "a2": "Performance du service et obligations légales. Avec votre consentement explicite, mesure de l'efficacité publicitaire (TikTok).",
     "q3": "3. Transferts",
-    "a3": "Uniquement service provider et les personnes morales.",
+    "a3": "Uniquement service provider et les personnes morales. Avec votre consentement explicite, à TikTok (à l'étranger) pour la mesure publicitaire. Ce transfert repose sur votre consentement explicite au titre de l'article 9 de la KVKK, que vous pouvez retirer à tout moment via « Préférences cookies » en pied de page.",
     "q4": "4. Collecte",
-    "a4": "Formulaires numériques et cookies.",
+    "a4": "Formulaires numériques et cookies. Cookies marketing (pixel TikTok) uniquement avec votre consentement explicite.",
     "q5": "5. Droits",
     "a5": "Conformément à l’article 11 de la loi turque sur la protection des données personnelles (KVKK), vous avez le droit de savoir si vos données sont traitées et d’en demander la rectification ou la suppression. Vous pouvez adresser vos demandes à {email}.",
     "contactTitle": "Nous contacter au sujet de vos droits sur les données",
@@ -1632,7 +1633,7 @@
   },
   "Privacy": {
     "title": "politique de confidentialité",
-    "lastUpdated": "23/11/2026",
+    "lastUpdated": "07/12/2026",
     "commitmentTitle": "Engagement de confidentialité",
     "commitmentBody": "Vos données sont cryptées.",
     "q1": "Collecte de données",
@@ -1640,9 +1641,9 @@
     "q2": "Usage",
     "a2": "Réservations et sécurité. À des fins d'assistance, nos administrateurs peuvent consulter votre compte ; chaque accès de ce type est journalisé.",
     "q3": "Cookies",
-    "a3": "Amélioration de l'expérience. L'application mobile crée un identifiant aléatoire à l'installation pour compter ses utilisateurs ; aucun identifiant publicitaire ni identifiant matériel n'est utilisé.",
+    "a3": "Amélioration de l'expérience. L'application mobile crée un identifiant aléatoire à l'installation pour compter ses utilisateurs ; aucun identifiant publicitaire ni identifiant matériel n'est utilisé. Si vous autorisez en plus les cookies marketing dans le bandeau, le pixel TikTok est chargé et les événements de page et de réservation, avec les identifiants de navigateur et de clic publicitaire, sont envoyés à TikTok pour la mesure publicitaire. Vous pouvez retirer ce consentement à tout moment via le lien « Préférences cookies » en pied de page.",
     "q4": "Partage",
-    "a4": "Pas de partage sauf service provider.",
+    "a4": "Pas de partage sauf service provider. Si vous avez donné votre consentement marketing, les événements de réservation, l'adresse IP, les informations du navigateur ainsi que l'e-mail, le téléphone et l'identifiant utilisateur hachés en SHA-256 sont partagés avec TikTok (TikTok Technology Limited et les sociétés de son groupe) pour la mesure publicitaire. Ces données sont transférées vers des serveurs à l'étranger ; ce transfert repose sur votre consentement explicite.",
     "q5": "Rétention",
     "a5": "Durée de l'adhésion.",
     "q6": "Sécurité",
@@ -1732,7 +1733,9 @@
     "essentialOnly": "Essentiel seulement",
     "linksIntro": "Apprendre encore plus:",
     "privacy": "Confidentialité",
-    "kvkk": "RGPD"
+    "kvkk": "RGPD",
+    "marketingLabel": "J'autorise les cookies marketing TikTok : mes événements de visite et de réservation sont envoyés à TikTok (hors de Turquie) pour mesurer les publicités. Facultatif.",
+    "acceptSelected": "Accepter"
   },
   "Insurance": {
     "title": "Protection des Bagages",
