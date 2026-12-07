@@ -317,6 +317,9 @@ describe("itiraz durumu ve bekleyen valiz önerisi (detay gövdesi)", () => {
   // Bulgu 52: kart "inceliyoruz"da takılı kalıyordu; sonuç misafire görünmeli.
   it("itiraz durumunu taşır; bilinmeyen değer OPEN, itiraz yoksa null", () => {
     expect(toMobileBookingDetail(BOOKING).disputeStatus).toBeNull();
+    // Rezervasyon basina sohbet: rota hesaplar; verilmezse kapali (giris noktasi yok).
+    expect(toMobileBookingDetail(BOOKING).messagingEnabled).toBe(false);
+    expect(toMobileBookingDetail(BOOKING, { messagingEnabled: true }).messagingEnabled).toBe(true);
     expect(toMobileBookingDetail({ ...BOOKING, dispute: { id: "d1", status: "RESOLVED" } }).disputeStatus).toBe("RESOLVED");
     expect(toMobileBookingDetail({ ...BOOKING, dispute: { id: "d1", status: "CLOSED" } }).disputeStatus).toBe("CLOSED");
     expect(toMobileBookingDetail({ ...BOOKING, dispute: { id: "d1", status: "WEIRD" } }).disputeStatus).toBe("OPEN");

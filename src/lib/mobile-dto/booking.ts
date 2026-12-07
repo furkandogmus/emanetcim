@@ -111,8 +111,11 @@ function toMobilePendingBagRevision(raw: unknown) {
 
 export function toMobileBookingDetail(
   b: BookingDetailSource,
-  /** `hideShopContact`: dukkan personeli sahibin kisisel numarasini almaz (web ile ayni). */
-  opts: { operator?: boolean; hideShopContact?: boolean } = {},
+  /**
+   * `hideShopContact`: dukkan personeli sahibin kisisel numarasini almaz (web ile ayni).
+   * `messagingEnabled`: rozet degil giris noktasi; rota rezervasyon basina hesaplar.
+   */
+  opts: { operator?: boolean; hideShopContact?: boolean; messagingEnabled?: boolean } = {},
 ) {
   /*
     Misafirin telefonu YALNIZCA islemi yapan esnaf/yonetici icin ve YALNIZCA
@@ -159,6 +162,9 @@ export function toMobileBookingDetail(
       lateCloseAt({ ...b, checkedInAt: b.checkedInAt ?? null, lateHoldUntil: b.lateHoldUntil ?? null })?.toISOString() ??
       null,
     lateHoldUntil: b.lateHoldUntil?.toISOString() ?? null,
+    // Bu rezervasyonda sohbet acik mi (bayrak misafir uzerinden, hesapsiz misafirde hep kapali).
+    // Eski uygulama yok sayar.
+    messagingEnabled: opts.messagingEnabled ?? false,
   };
 }
 
