@@ -85,6 +85,17 @@ GitHub repo değişkeni `NEXT_PUBLIC_TIKTOK_PIXEL_ID` olarak da girilir (yeni im
 olayda `tiktok_pixel_id_mismatch` uyarısı loglar.
 Açma sırası ve `tiktok_tracking` bayrağı: `docs/BUYUME.md` § TikTok reklam ölçümü.
 
+## Google Translate (`GOOGLE_TRANSLATE_API_KEY`)
+
+Opsiyonel, manifestte yok; boşken rezervasyon mesajları çevrilmez, orijinal gösterilir
+(`src/lib/translation`). Anahtar SSM'de `/bagajpark/env/app/` altına girer.
+
+Anahtarı GCP konsolunda (Credentials) iki kısıtla oluşturun: **API restrictions** yalnızca
+"Cloud Translation API", **Application restrictions** "IP addresses" ile sunucunun çıkış IP'si.
+İstek anahtarı `x-goog-api-key` başlığında taşır (URL'de değil). Rotasyon: yeni anahtarı
+oluştur → SSM'ye yaz → deploy → eskisini GCP'de sil; arada çeviri yalnızca bir kaç dakika
+orijinale düşer, mesajlaşma durmaz. Aylık karakter toplamı `/admin/booking-messages`'ta.
+
 ## `scripts/secrets-remote.sh` — SSH'sız, değer basmadan
 
 Bütün işler sunucuda SSM Run Command ile olur; çıktı yalnızca anahtar adlarıdır (SSM komut
