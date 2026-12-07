@@ -8,3 +8,6 @@ export type AppConfig = {
   walletApple?: boolean;
   walletGoogle?: boolean;
 };
+
+/** `GET /feature-flags` (`toMobileFeatureFlags`): giriste kullaniciya gore degerlendirilmis bayraklar. */
+export type FeatureFlags = { flags: Record<string, boolean> };

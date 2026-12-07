@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import type { CityCoverage, AppConfig } from "../types";
+import { useAuth } from "../auth";
+import type { CityCoverage, AppConfig, FeatureFlags } from "../types";
 
 /**
  * Sunucu yapilandirmasi (kimliksiz). Odeme metinleri `paymentMode`a baglanir:
@@ -26,4 +27,24 @@ export function useCities() {
     queryFn: () => api<{ cities: CityCoverage[] }>("/cities", { auth: false }).then((r) => r.cities),
     staleTime: 10 * 60_000,
   });
+}
+
+/**
+ * `GET /feature-flags`: girisli istekte kullaniciya gore (izin listesi, kademeli acilis).
+ * Anahtarda kullanici var; "olarak goruntule"de hedef kullanicinin bayraklari gelir.
+ */
+export function useFeatureFlags() {
+  const { state, impersonating } = useAuth();
+  const userId = state.status === "signedIn" ? state.user.id : null;
+  return useQuery({
+    queryKey: ["feature-flags", userId, impersonating?.user.id ?? null],
+    queryFn: () => api<FeatureFlags>("/feature-flags").then((r) => r.flags),
+    enabled: userId !== null,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Bilinmeyen ya da gelmemis bayrak kapali sayilir. */
+export function useFeatureFlag(key: string): boolean {
+  return useFeatureFlags().data?.[key] === true;
 }
