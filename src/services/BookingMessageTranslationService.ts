@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import logger from "@/lib/logger";
-import { sameLanguage } from "@/lib/booking-messaging";
+import { looksTurkish, sameLanguage } from "@/lib/booking-messaging";
 import { getTranslationProvider, GOOGLE_TRANSLATE_MAX_ITEMS, TranslationAccessDeniedError } from "@/lib/translation";
 
 /**
@@ -65,22 +65,43 @@ export class BookingMessageTranslationService {
   /**
    * `targetLang` icin gosterilecek ceviriler (`messageId -> metin`). Dili zaten hedefle
    * ayni olan mesaj haritada YOKTUR: orijinal gosterilir. Eksikler tek istekte cevrilir.
+   * Dili henuz algilanmamis mesaj, gonderenin uygulama dili hedefle ayni olsa bile saglayiciya gider.
    */
   async translationsFor(messages: TranslatableMessage[], targetLang: string, now = new Date()): Promise<Map<string, TranslationHit>> {
     const out = new Map<string, TranslationHit>();
-    const candidates = messages.filter((m) => !sameLanguage(m.sourceLang, targetLang));
+    // `sourceLang` once gonderenin UYGULAMA dilidir, metnin dili degil: Turkce uygulamayla
+    // Ingilizce yazan misafirin mesaji "tr" kaydedilir. Algilanmamis dile guvenilmez, saglayici
+    // bir kez sorulur; algilanan dil yazilinca sonraki okumalar burada elenir.
+    const candidates = messages.filter((m) => !m.sourceLangDetected || !sameLanguage(m.sourceLang, targetLang));
     if (candidates.length === 0) return out;
 
     const cached = await prisma.bookingMessageTranslation.findMany({
       where: { messageId: { in: candidates.map((m) => m.id) }, targetLang },
       select: { messageId: true, text: true, provider: true },
     });
-    for (const row of cached) out.set(row.messageId, { text: row.text, provider: row.provider });
+    // Algilanan dil hedefle ayni ciktiginda da satir yazilir (maliyet icin); o satir "cevrildi" sayilmaz.
+    const bodyById = new Map(candidates.map((m) => [m.id, m.body]));
+    const resolved = new Set<string>();
+    for (const row of cached) {
+      resolved.add(row.messageId);
+      if (row.text === bodyById.get(row.messageId)) continue;
+      out.set(row.messageId, { text: row.text, provider: row.provider });
+    }
+
+    // Yerel, ucretsiz dil kontrolu: Turkce oldugu anlasilan algilanmamis mesaj "tr" kaydedilir.
+    // Hedef de Turkceyse (esnaf tarafi) saglayiciya hic gidilmez, orijinal gosterilir.
+    const localTr = candidates.filter((m) => !m.sourceLangDetected && !resolved.has(m.id) && looksTurkish(m.body));
+    if (localTr.length > 0) {
+      await prisma.bookingMessage
+        .updateMany({ where: { id: { in: localTr.map((m) => m.id) }, sourceLangDetected: false }, data: { sourceLang: "tr", sourceLangDetected: true } })
+        .catch((err: unknown) => logger.warn({ err }, "booking_message_local_detect_save_failed"));
+      if (sameLanguage("tr", targetLang)) for (const m of localTr) resolved.add(m.id);
+    }
 
     const provider = getTranslationProvider();
     if (!provider.enabled || now.getTime() < pausedUntil) return out;
     // En yeniler once: uzun bir konusmanin ilk acilisinda kesilen kisim eski mesajlardir.
-    const missing = candidates.filter((m) => !out.has(m.id)).slice(-GOOGLE_TRANSLATE_MAX_ITEMS);
+    const missing = candidates.filter((m) => !resolved.has(m.id)).slice(-GOOGLE_TRANSLATE_MAX_ITEMS);
     if (missing.length === 0) return out;
 
     const month = monthKey(now);
@@ -142,6 +163,8 @@ export class BookingMessageTranslationService {
       const detected = results[i].detectedLang;
       // Algilanan dil hedefle ayniysa "cevrildi" gosterilmez (satir yine de maliyet icin kalir).
       if (detected && sameLanguage(detected, targetLang)) return;
+      // Dilden bagimsiz metin ("ok", "m4", emoji) aynen doner: "cevrildi" gosterilmez.
+      if (results[i].text === m.body) return;
       out.set(m.id, { text: results[i].text, provider: provider.id });
     });
     return out;

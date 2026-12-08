@@ -55,6 +55,47 @@ export function sameLanguage(a: string | null | undefined, b: string | null | un
   return !!x && x === y;
 }
 
+/**
+ * Esnaf tarafinin ceviri dili. Su an butun esnaf Turk oldugu icin misafir mesaji esnafa,
+ * esnafin uygulama dili ne olursa olsun Turkce cevrilir. Dukkan bazli dil gerekirse
+ * buradan Shop alanina tasinir.
+ */
+export const SHOP_MESSAGE_LANG: AppLocale = "tr";
+
+/** Okuyanin tarafina gore ceviri hedefi: esnaf ekibi icin dukkan dili, digerleri icin kendi dili. */
+export function messageTranslationTarget(side: "guest" | "partner" | "admin", viewerLocale: string): string {
+  return side === "partner" ? SHOP_MESSAGE_LANG : viewerLocale;
+}
+
+/** Turkceye ozgu harfler: Azerice disinda baska Latin alfabesinde birlikte gecmez. */
+const TURKISH_LETTERS = /[ğĞıİşŞ]/;
+/** Diakritiksiz yazilan kisa Turkce mesajlar icin sik kelimeler. */
+const TURKISH_WORDS = new Set([
+  "merhaba", "selam", "tesekkur", "tesekkurler", "tesekkurederim", "sagol", "sagolun", "evet", "hayir", "tamam",
+  "ve", "bir", "bu", "su", "icin", "ile", "ama", "cok", "mi", "mu", "misiniz", "musunuz", "miyim", "muyum",
+  "nasil", "nerede", "ne", "zaman", "saat", "bavul", "bavulum", "bavulu", "canta", "cantam", "valiz", "valizim",
+  "gelecegim", "gelirim", "gelebilir", "alabilir", "birakabilir", "rica", "lutfen", "dukkan", "simdi", "yarin", "bugun",
+  "geliyorum", "kapali", "acik", "abi", "hocam", "efendim", "iyi", "gunler", "aksamlar",
+]);
+const FOLD: Record<string, string> = { ç: "c", ö: "o", ü: "u", â: "a", î: "i", û: "u" };
+
+/**
+ * Metin buyuk olasilikla Turkce mi: saglayiciya gitmeden yerel, ucretsiz kontrol.
+ * Kasitli olarak temkinli: Turkce harf varsa ya da kelimelerin en az yarisi (ve en az iki
+ * kelime) sik Turkce kelimeyse evet. Emin olunamayan metin saglayiciya gider.
+ */
+export function looksTurkish(text: string): boolean {
+  if (TURKISH_LETTERS.test(text)) return true;
+  const words = text
+    .toLocaleLowerCase("tr")
+    .replace(/[çöüâîû]/g, (c) => FOLD[c] ?? c)
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  if (words.length === 0) return false;
+  const hits = words.filter((w) => TURKISH_WORDS.has(w)).length;
+  return hits >= Math.min(2, words.length) && hits * 2 >= words.length;
+}
+
 export type MessageWindowBooking = {
   status: string;
   checkOutTime: Date;
