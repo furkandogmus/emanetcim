@@ -103,7 +103,6 @@ describe("ar tarih ve sayi", () => {
   });
 
   it("ar.json yalniz Latin rakam tasir", () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     expect(JSON.stringify(require("@/locales/ar.json"))).not.toMatch(/[۰-۹٠-٩]/);
   });
 });
