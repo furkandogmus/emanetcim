@@ -192,23 +192,29 @@ describe.skipIf(!run)("bayat rezervasyon kapasiteye geri doner (gercek DB)", () 
     expect(ev.metadata).not.toHaveProperty("over_capacity");
   }, 30_000);
 
-  it("check-in kilidi beklerken commit eden rezervasyonu sayar", async () => {
+  it("on kontrolden sonra dolan raf kilitli son kontrolde gorunur", async () => {
     /*
-      Sira: olusturma kuyrukta once, check-in sonra. Check-in kilitten once
-      okudugu bos rafi sayarsa kapasite 2'ye 3 valiz yazilirdi.
+      Sira: check-in'in on kontrolu kuyrukta once (raf bos, gecer), olusturma
+      sonra (yazar). Check-in tahsilattan sonra yazmadan once kilit altinda
+      yeniden sorar ve dolu rafi gorur. Yalnizca on kontrol olsaydi kapasite
+      2'ye 3 valiz CHECKED_IN olurdu. Tahsilat ayni kilitte asimi gorup odemeyi
+      tutar ve yoneticiye bayrak yazar. (Yavas taraf once kuyruga girer: kilit
+      bekleyen transaction'in 5 sn zaman asimi CI'da asilmasin.)
     */
     const shopId = await shop(2);
     const stale = await seedStale(shopId, "APPROVED");
     const lock = await lockHolder(shopId);
     try {
-      const create = book(shopId, 2);
-      await lock.waitFor(1);
       const ci = checkIn(stale.id, undefined, owner(), { notifyGuest: false });
+      await lock.waitFor(1);
+      const create = book(shopId, 2);
       await lock.waitFor(2);
       await lock.release();
       expect((await create).ok).toBe(true);
       expect(await ci).toMatchObject({ ok: false, code: "CAPACITY_FULL" });
-      expect((await prisma.booking.findUnique({ where: { id: stale.id } })).status).toBe("APPROVED");
+      const after = await prisma.booking.findUnique({ where: { id: stale.id } });
+      expect(after.status).toBe("PAID");
+      expect(await auditOf(stale.id, "booking.capacity_exceeded_on_payment")).toHaveLength(1);
     } finally {
       await lock.end();
     }
