@@ -72,7 +72,8 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
     async translate(texts: string[], target: string) {
       calls.push({ texts, target });
       if (fail) throw fail;
-      return texts.map((t) => ({ text: `[${target}] ${t}`, detectedLang: "tr" }));
+      // Dil "algilama": Turkce kelime/harf varsa tr, yoksa en.
+      return texts.map((t) => ({ text: `[${target}] ${t}`, detectedLang: /[ğışİ]|\b(kapi|kapinin|solunda|valizim|nerede|bekliyorum)\b/i.test(t) ? "tr" : "en" }));
     },
   };
 
@@ -273,26 +274,41 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
     expect((await svc.send(actor("guestA"), id, "x", { lang: "tr", idempotencyKey: "kisa" })).reason).toBe("invalid_data");
   });
 
-  it("ceviri: (mesaj, dil) basina bir kez; ayni dilde saglayici cagrilmaz", async () => {
+  it("ceviri: esnafa Turkce mesaj saglayiciya gitmez (uygulama dili ne olursa olsun)", async () => {
     const id = await booking();
-    await svc.send(actor("guestA"), id, "valizim nerede", { lang: "tr" });
-    await flush();
     calls.length = 0;
-    // Ayni dil: ceviri yok.
-    const tr = await svc.getThread(actor("ownerA", "PARTNER"), id, { lang: "tr" });
-    expect(tr.messages[0]).toMatchObject({ translated: false, text: "valizim nerede" });
+    await svc.send(actor("guestA"), id, "valizim nerede", { lang: "en" });
+    await flush();
+    // Esnaf tarafi her zaman Turkce okur; Turkce oldugu yerelde anlasilir, saglayici cagrilmaz.
+    for (const lang of ["tr", "en"]) {
+      const r = await svc.getThread(actor("staffA"), id, { lang });
+      expect(r.messages[0]).toMatchObject({ translated: false, text: "valizim nerede" });
+    }
     expect(calls).toHaveLength(0);
-    // Farkli dil: bir kez cevrilir, ikinci okuma onbellekten.
-    const en1 = await svc.getThread(actor("staffA"), id, { lang: "en" });
-    expect(en1.messages[0]).toMatchObject({ translated: true, text: "[en] valizim nerede", original: "valizim nerede" });
-    const en2 = await svc.getThread(actor("ownerA", "PARTNER"), id, { lang: "en" });
-    expect(en2.messages[0].text).toBe("[en] valizim nerede");
-    expect(calls).toHaveLength(1);
-    const msgId = en1.messages[0].id;
-    expect(await prisma.bookingMessageTranslation.count({ where: { messageId: msgId } })).toBe(1);
-    const row = await prisma.bookingMessage.findUnique({ where: { id: msgId } });
+    const row = await prisma.bookingMessage.findFirst({ where: { body: "valizim nerede" }, orderBy: { createdAt: "desc" } });
     expect(row).toMatchObject({ sourceLang: "tr", sourceLangDetected: true });
-    expect((await translation.monthlyUsage()).thisMonth).toBeGreaterThanOrEqual("valizim nerede".length);
+  });
+
+  it("ceviri: (mesaj, dil) basina bir kez; esnafa Turkceye, misafire kendi diline", async () => {
+    const id = await booking();
+    // Turkce uygulamayla Ingilizce yazan misafir: uygulama diline guvenilmez, esnafa cevrilir.
+    calls.length = 0;
+    await svc.send(actor("guestA"), id, "where is the entrance", { lang: "tr" });
+    await flush();
+    const tr1 = await svc.getThread(actor("ownerA", "PARTNER"), id, { lang: "en" });
+    expect(tr1.messages[0]).toMatchObject({ translated: true, text: "[tr] where is the entrance", original: "where is the entrance" });
+    const tr2 = await svc.getThread(actor("staffA"), id, { lang: "tr" });
+    expect(tr2.messages[0].text).toBe("[tr] where is the entrance");
+    // Bildirim onizlemesi de ayni (mesaj, tr) satirini kullanir: toplamda tek cagri.
+    expect(calls).toHaveLength(1);
+    const msgId = tr1.messages[0].id;
+    expect(await prisma.bookingMessageTranslation.count({ where: { messageId: msgId } })).toBe(1);
+    expect((await translation.monthlyUsage()).thisMonth).toBeGreaterThanOrEqual("where is the entrance".length);
+
+    // Esnafin Turkce cevabi misafire kendi dilinde gider.
+    await svc.send(actor("ownerA", "PARTNER"), id, "kapinin solunda", { lang: "tr" });
+    const en = await svc.getThread(actor("guestA"), id, { lang: "en" });
+    expect(en.messages.at(-1)).toMatchObject({ translated: true, text: "[en] kapinin solunda" });
   });
 
   it("ceviri hatasi: gonderim basarili, okuma orijinali gosterir", async () => {
