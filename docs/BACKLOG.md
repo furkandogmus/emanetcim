@@ -103,6 +103,7 @@ komisyon faturası KDV dahil mi, `PaymentSplit`'te oran enstantanesi tutulacak m
 | SEO/büyüme | Bing Webmaster Tools; partner noktaları için Google Business Profile; ana sayfa şehir kartlarındaki Unsplash hotlink görselleri yerel optimize görsele |
 | Yönetim | Platform ayarında tek tıkla geri alma (her değişiklik zaten `AuditLog`'da); bildirimde kanal başına opt-out |
 | Kalite | CI'da coverage eşiği; yük testinin (`tests/stress/`) düzenli koşumu; yüklenen görsellerde virüs taraması |
+| Ödeme | `PaymentService.markCaptured` rezervasyonu durum koşulu olmadan `PAID` yapıyor; `CANCELLED` bir kayıt için de yapabilir. Online ödeme açılmadan önce düzeltilmeli |
 
 Ürün fikirleri (karar verilmedi): güvenilirlik rozetleri (`response-times` işi veriyi
 hesaplıyor), bildirim tercih merkezi ve esnaf "sessiz saat"i, toplu fiyat/kapasite
