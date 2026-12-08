@@ -207,6 +207,15 @@ describe("esnaf tarafi Turkce ve yerel dil kontrolu", () => {
     expect(out.size).toBe(0);
   });
 
+  it("ayni dil cikan mesajin onbellek satirina orijinal yazilir (es zamanli okuyucu 'cevrildi' gormez)", async () => {
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate: vi.fn(async () => [{ text: "[tr] gec", detectedLang: "tr" }]) });
+    await new BookingMessageTranslationService().translationsFor([{ id: "m6", body: "gec", sourceLang: "en", sourceLangDetected: false }], "tr");
+    expect(m.createMany).toHaveBeenCalledWith({
+      data: [{ messageId: "m6", targetLang: "tr", text: "gec", provider: "fake", chars: 3 }],
+      skipDuplicates: true,
+    });
+  });
+
   it("Turkce mesaj Ingilizce okuyan misafire yine cevrilir", async () => {
     const translate = vi.fn(async () => [{ text: "Can I pick up my bag at 6?", detectedLang: "tr" }]);
     __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
