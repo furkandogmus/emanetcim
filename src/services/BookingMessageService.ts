@@ -16,6 +16,7 @@ import {
   MESSAGE_REPORT_REASONS,
   messageLocale,
   messagePreview,
+  messageTranslationTarget,
   messageWindowClosesAt,
   messageWindowOpen,
   normalizeMessageBody,
@@ -359,7 +360,8 @@ export class BookingMessageService {
     const mineRole = ownRole(relation);
     // Gizli mesaj saglayiciya hic gitmez; yonetici onu orijinal okur.
     const toTranslate = rows.filter((m) => m.senderRole !== mineRole && !m.hiddenAt);
-    const translations = await bookingMessageTranslationService.translationsFor(toTranslate, lang, now).catch((err: unknown) => {
+    const target = messageTranslationTarget(relation === "operator" ? "partner" : relation === "admin" ? "admin" : "guest", lang);
+    const translations = await bookingMessageTranslationService.translationsFor(toTranslate, target, now).catch((err: unknown) => {
       logger.warn({ err, bookingId }, "booking_message_translation_lookup_failed");
       return new Map<string, { text: string }>();
     });
@@ -581,7 +583,7 @@ export class BookingMessageService {
 
     for (const [locale, userIds] of byLocale) {
       const tr = await bookingMessageTranslationService
-        .translationsFor([msg], locale)
+        .translationsFor([msg], messageTranslationTarget(toGuest ? "guest" : "partner", locale))
         .catch(() => new Map<string, { text: string }>());
       const preview = messagePreview(tr.get(msg.id)?.text ?? msg.body);
       await notificationService.notifyBookingMessage({
@@ -788,7 +790,7 @@ export class BookingMessageService {
         if (email && !isAnonymizedEmail(email)) {
           const locale = messageLocale(state?.locale ?? (r.side === "guest" ? booking.locale : null));
           const tr = await bookingMessageTranslationService
-            .translationsFor([latest], locale, now)
+            .translationsFor([latest], messageTranslationTarget(r.side, locale), now)
             .catch(() => new Map<string, { text: string }>());
           const sent = await notificationService
             .sendBookingMessageDigest({

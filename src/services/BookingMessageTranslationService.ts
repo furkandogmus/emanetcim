@@ -1,6 +1,6 @@
 import prisma from "@/lib/db";
 import logger from "@/lib/logger";
-import { sameLanguage } from "@/lib/booking-messaging";
+import { looksTurkish, sameLanguage } from "@/lib/booking-messaging";
 import { getTranslationProvider, GOOGLE_TRANSLATE_MAX_ITEMS, TranslationAccessDeniedError } from "@/lib/translation";
 
 /**
@@ -86,6 +86,16 @@ export class BookingMessageTranslationService {
       resolved.add(row.messageId);
       if (row.text === bodyById.get(row.messageId)) continue;
       out.set(row.messageId, { text: row.text, provider: row.provider });
+    }
+
+    // Yerel, ucretsiz dil kontrolu: Turkce oldugu anlasilan algilanmamis mesaj "tr" kaydedilir.
+    // Hedef de Turkceyse (esnaf tarafi) saglayiciya hic gidilmez, orijinal gosterilir.
+    const localTr = candidates.filter((m) => !m.sourceLangDetected && !resolved.has(m.id) && looksTurkish(m.body));
+    if (localTr.length > 0) {
+      await prisma.bookingMessage
+        .updateMany({ where: { id: { in: localTr.map((m) => m.id) }, sourceLangDetected: false }, data: { sourceLang: "tr", sourceLangDetected: true } })
+        .catch((err: unknown) => logger.warn({ err }, "booking_message_local_detect_save_failed"));
+      if (sameLanguage("tr", targetLang)) for (const m of localTr) resolved.add(m.id);
     }
 
     const provider = getTranslationProvider();

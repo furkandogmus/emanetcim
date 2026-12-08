@@ -37,7 +37,16 @@ vi.mock("@/lib/logger", () => ({ default: { error: m.logError, warn: vi.fn(), in
 import { GoogleTranslationProvider, GOOGLE_TRANSLATE_URL } from "@/lib/translation/google";
 import { TranslationAccessDeniedError, __setTranslationProviderForTests } from "@/lib/translation";
 import { BookingMessageTranslationService, __resetTranslationPause } from "@/services/BookingMessageTranslationService";
-import { messageWindowClosesAt, messageWindowOpen, sameLanguage, messagePreview, normalizeMessageBody } from "@/lib/booking-messaging";
+import {
+  messageWindowClosesAt,
+  messageWindowOpen,
+  sameLanguage,
+  messagePreview,
+  normalizeMessageBody,
+  looksTurkish,
+  messageTranslationTarget,
+  SHOP_MESSAGE_LANG,
+} from "@/lib/booking-messaging";
 import { toMobileBookingThread, toMobileMessageUnread } from "@/lib/mobile-dto";
 import * as threadRoute from "@/app/api/mobile/bookings/[id]/messages/route";
 import * as unreadRoute from "@/app/api/mobile/messages/unread/route";
@@ -154,6 +163,47 @@ describe("ceviri servisi", () => {
       skipDuplicates: true,
     });
     expect(m.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["m1"] } }, data: { sourceLang: "en", sourceLangDetected: true } });
+  });
+});
+
+describe("esnaf tarafi Turkce ve yerel dil kontrolu", () => {
+  it("esnaf ekibi icin hedef dukkan dili (tr), misafir ve yonetici icin kendi dili", () => {
+    expect(SHOP_MESSAGE_LANG).toBe("tr");
+    expect(messageTranslationTarget("partner", "en")).toBe("tr");
+    expect(messageTranslationTarget("guest", "de")).toBe("de");
+    expect(messageTranslationTarget("admin", "en")).toBe("en");
+  });
+
+  it("looksTurkish: Turkce harf ya da sik kelimeler evet, Ingilizce ve kararsiz kisa metin hayir", () => {
+    expect(looksTurkish("Bavulumu saat 6'da alabilir miyim?")).toBe(true);
+    expect(looksTurkish("tamam tesekkurler")).toBe(true);
+    expect(looksTurkish("Iyi günler, şimdi geliyorum")).toBe(true);
+    expect(looksTurkish("merhaba")).toBe(true);
+    expect(looksTurkish("Can I pick up my bag at 6pm?")).toBe(false);
+    expect(looksTurkish("Hello, is the shop open?")).toBe(false);
+    expect(looksTurkish("ok")).toBe(false);
+    expect(looksTurkish("Danke schön")).toBe(false);
+  });
+
+  it("Turkce oldugu yerelde anlasilan mesaj esnafa saglayiciya gitmeden orijinal gosterilir", async () => {
+    const translate = vi.fn();
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    const msg = { id: "m9", body: "Bavulumu saat 6'da alabilir miyim?", sourceLang: "en", sourceLangDetected: false };
+    const out = await new BookingMessageTranslationService().translationsFor([msg], "tr");
+    expect(out.size).toBe(0);
+    expect(translate).not.toHaveBeenCalled();
+    expect(m.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["m9"] }, sourceLangDetected: false },
+      data: { sourceLang: "tr", sourceLangDetected: true },
+    });
+  });
+
+  it("Turkce mesaj Ingilizce okuyan misafire yine cevrilir", async () => {
+    const translate = vi.fn(async () => [{ text: "Can I pick up my bag at 6?", detectedLang: "tr" }]);
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    const msg = { id: "m8", body: "Bavulumu saat 6'da alabilir miyim?", sourceLang: "tr", sourceLangDetected: false };
+    const out = await new BookingMessageTranslationService().translationsFor([msg], "en");
+    expect(out.get("m8")?.text).toBe("Can I pick up my bag at 6?");
   });
 });
 
