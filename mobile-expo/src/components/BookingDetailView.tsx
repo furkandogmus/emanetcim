@@ -25,9 +25,8 @@ import { isActiveBooking, useBooking, useOnlinePayments } from "@/lib/queries";
 import { defaultWindow, useSearch } from "@/lib/search";
 import type { BookingDetail } from "@/lib/types";
 import { notify } from "@/lib/notify";
-import { whatsappNumber, dialUrl, openUrl, waUrl } from "@/lib/phone";
+import { dialUrl } from "@/lib/phone";
 import { useAddToCalendar } from "@/lib/use-add-to-calendar";
-import { bookingCode } from "@/lib/booking-search";
 import { loadOfflineTicket, saveOfflineTicket, type OfflineTicket } from "@/lib/offline-tickets";
 import { colors, radius, space } from "@/theme/tokens";
 import { StaleQueryBanner } from "@/components/StaleQueryBanner";
@@ -55,13 +54,11 @@ function openDirections(b: BookingDetail) {
   void Linking.openURL(url).catch(() => undefined);
 }
 
-/** Esnaf, gelmeyen ya da gec kalan misafiri arar / yazar. Numara yoksa hicbir sey cizilmez. */
+/** Esnaf, gelmeyen ya da gec kalan misafiri arar (yazisma uygulama ici mesajlasmada). Numara yoksa hicbir sey cizilmez. */
 function GuestContact({ phone }: { phone?: string }) {
   const { t } = useTranslation();
   const digits = (phone ?? "").replace(/[^\d+]/g, "");
   if (!digits) return null;
-  // Ulke kodu belli degilse WhatsApp gosterilmez (yanlis kisiye gitmesin); Ara her zaman var.
-  const intl = whatsappNumber(phone);
   return (
     <View style={styles.actionRow}>
       <Button
@@ -70,14 +67,6 @@ function GuestContact({ phone }: { phone?: string }) {
         title={t("partner.callGuest")}
         onPress={() => void Linking.openURL(dialUrl(digits)).catch(() => undefined)}
       />
-      {intl ? (
-        <Button
-          variant="secondary"
-          style={{ flex: 1 }}
-          title={t("partner.whatsappGuest")}
-          onPress={() => void Linking.openURL(`https://wa.me/${intl}`).catch(() => undefined)}
-        />
-      ) : null}
     </View>
   );
 }
@@ -343,35 +332,16 @@ export function BookingDetailView({ id, mode }: { id: string; mode: "guest" | "p
                 ) : null}
               </View>
             ) : null}
-            {/*
-              Web `BookingDetailActions` ile ayni: dukkana WhatsApp (hazir metin + kisa kod;
-              numara wa.me bicimine cevrilemezse cizilmez) ve Google Takvim baglantisi.
-            */}
-            {b.shopWhatsapp || (isActiveBooking(b) && !expired) ? (
+            {/* Google Takvim baglantisi (web `BookingDetailActions` ile ayni). Dukkana yazisma uygulama ici mesajlasmada. */}
+            {isActiveBooking(b) && !expired ? (
               <View style={styles.actionRow}>
-                {b.shopWhatsapp ? (
-                  <Button
-                    variant="secondary"
-                    style={{ flex: 1 }}
-                    title={t("guestParity.whatsappShop")}
-                    onPress={() =>
-                      openUrl(
-                        `${waUrl(b.shopWhatsapp!)}?text=${encodeURIComponent(
-                          t("guestParity.whatsappMessage", { code: bookingCode(b.id) }),
-                        )}`,
-                      )
-                    }
-                  />
-                ) : null}
-                {isActiveBooking(b) && !expired ? (
-                  <Button
-                    variant="secondary"
-                    style={{ flex: 1 }}
-                    title={t("guestParity.addToCalendar")}
-                    loading={calendar.busy}
-                    onPress={() => void calendar.add(b)}
-                  />
-                ) : null}
+                <Button
+                  variant="secondary"
+                  style={{ flex: 1 }}
+                  title={t("guestParity.addToCalendar")}
+                  loading={calendar.busy}
+                  onPress={() => void calendar.add(b)}
+                />
               </View>
             ) : null}
             {!expired && MODIFIABLE.has(b.status) ? (
