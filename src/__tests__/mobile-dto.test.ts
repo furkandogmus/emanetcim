@@ -181,6 +181,8 @@ describe("suresi dolan rezervasyon (expired)", () => {
     const staff = toMobileBookingDetail(withOwner, { operator: true, hideShopContact: true });
     expect(staff.shopPhone).toBe("");
     expect(staff.shopWhatsapp).toBeNull();
+    // WhatsApp dugmesi kaldirildi: misafire de numara gitmez.
+    expect(toMobileBookingDetail(withOwner).shopWhatsapp).toBeNull();
   });
 
   it("ozet govdesi `expired` alanini tasir", () => {

@@ -1,7 +1,6 @@
 import { moneyToNumber } from "@/lib/money";
 import { isBagRevisableStatus } from "@/lib/bag-revision-status";
 import { isBookingExpired, noShowAvailableAt } from "@/lib/booking-closure";
-import { toWhatsAppNumber } from "@/lib/whatsapp";
 import { lateCloseAt } from "@/lib/late-dropoff";
 import { DISPUTE_STATUSES, type DisputeStatus } from "@/lib/dispute-status";
 import { fullAddress } from "./address";
@@ -132,8 +131,9 @@ export function toMobileBookingDetail(
     latitude: b.shop.latitude,
     longitude: b.shop.longitude,
     shopPhone: opts.hideShopContact ? "" : (b.shop.owner.phone ?? ""),
-    // Web `BookingDetailActions` ile ayni cevrim; cevrilemeyen numarada WhatsApp dugmesi cizilmez.
-    shopWhatsapp: opts.hideShopContact ? null : toWhatsAppNumber(b.shop.owner.phone),
+    // Misafir-dukkan WhatsApp dugmesi kaldirildi (2026-12-08): iletisim uygulama ici mesajlasmada.
+    // Alan eski surumler icin hep null kalir; null'da dugme cizilmez.
+    shopWhatsapp: null,
     // Turist taksiciye gosterebilsin; koordinatsiz dukkanda yol tarifi de buradan.
     shopAddress: fullAddress(b.shop.address, b.shop.district, b.shop.city),
     seals: b.seals.map((s) => ({
