@@ -140,7 +140,8 @@ export class BookingMessageTranslationService {
     const rows = missing.map((m, i) => ({
       messageId: m.id,
       targetLang,
-      text: results[i].text,
+      // Ayni dil ciktiysa orijinal saklanir: es zamanli okuyucu onbellekten "cevrildi" gormesin.
+      text: results[i].detectedLang && sameLanguage(results[i].detectedLang, targetLang) ? m.body : results[i].text,
       provider: provider.id,
       chars: billableChars(m.body),
     }));
