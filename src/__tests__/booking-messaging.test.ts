@@ -82,14 +82,35 @@ describe("Google Translate v2 adaptoru", () => {
 describe("ceviri servisi", () => {
   const msg = { id: "m1", body: "merhaba", sourceLang: "tr", sourceLangDetected: false };
 
-  it("ayni dilde saglayici da DB de sorulmaz", async () => {
+  it("dili algilanmis ve hedefle ayni mesajda saglayici da DB de sorulmaz", async () => {
     const translate = vi.fn();
     __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
-    const out = await new BookingMessageTranslationService().translationsFor([msg], "tr");
+    const out = await new BookingMessageTranslationService().translationsFor([{ ...msg, sourceLangDetected: true }], "tr");
     expect(out.size).toBe(0);
     expect(translate).not.toHaveBeenCalled();
     expect(m.findMany).not.toHaveBeenCalled();
     expect(sameLanguage("tr-TR", "tr")).toBe(true);
+  });
+
+  it("Turkce uygulamayla Ingilizce yazilan mesaj Turk esnafa cevrilir (gonderenin diline guvenilmez)", async () => {
+    const translate = vi.fn(async () => [{ text: "Bavulumu 18:00'de alabilir miyim?", detectedLang: "en" }]);
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    const out = await new BookingMessageTranslationService().translationsFor(
+      [{ id: "m1", body: "Can I pick up my bag at 6pm?", sourceLang: "tr", sourceLangDetected: false }],
+      "tr",
+    );
+    expect(translate).toHaveBeenCalledWith(["Can I pick up my bag at 6pm?"], "tr");
+    expect(out.get("m1")?.text).toBe("Bavulumu 18:00'de alabilir miyim?");
+    expect(m.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["m1"] } }, data: { sourceLang: "en", sourceLangDetected: true } });
+  });
+
+  it("ayni dilde oldugu anlasilan mesajin onbellek satiri 'cevrildi' gosterilmez", async () => {
+    const translate = vi.fn();
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate });
+    m.findMany.mockResolvedValue([{ messageId: "m1", text: "merhaba", provider: "fake" }]);
+    const out = await new BookingMessageTranslationService().translationsFor([msg], "tr");
+    expect(out.size).toBe(0);
+    expect(translate).not.toHaveBeenCalled();
   });
 
   it("onbellekteki ceviri saglayiciya gitmez", async () => {

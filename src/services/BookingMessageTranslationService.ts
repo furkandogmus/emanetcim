@@ -65,22 +65,33 @@ export class BookingMessageTranslationService {
   /**
    * `targetLang` icin gosterilecek ceviriler (`messageId -> metin`). Dili zaten hedefle
    * ayni olan mesaj haritada YOKTUR: orijinal gosterilir. Eksikler tek istekte cevrilir.
+   * Dili henuz algilanmamis mesaj, gonderenin uygulama dili hedefle ayni olsa bile saglayiciya gider.
    */
   async translationsFor(messages: TranslatableMessage[], targetLang: string, now = new Date()): Promise<Map<string, TranslationHit>> {
     const out = new Map<string, TranslationHit>();
-    const candidates = messages.filter((m) => !sameLanguage(m.sourceLang, targetLang));
+    // `sourceLang` once gonderenin UYGULAMA dilidir, metnin dili degil: Turkce uygulamayla
+    // Ingilizce yazan misafirin mesaji "tr" kaydedilir. Algilanmamis dile guvenilmez, saglayici
+    // bir kez sorulur; algilanan dil yazilinca sonraki okumalar burada elenir.
+    const candidates = messages.filter((m) => !m.sourceLangDetected || !sameLanguage(m.sourceLang, targetLang));
     if (candidates.length === 0) return out;
 
     const cached = await prisma.bookingMessageTranslation.findMany({
       where: { messageId: { in: candidates.map((m) => m.id) }, targetLang },
       select: { messageId: true, text: true, provider: true },
     });
-    for (const row of cached) out.set(row.messageId, { text: row.text, provider: row.provider });
+    // Algilanan dil hedefle ayni ciktiginda da satir yazilir (maliyet icin); o satir "cevrildi" sayilmaz.
+    const bodyById = new Map(candidates.map((m) => [m.id, m.body]));
+    const resolved = new Set<string>();
+    for (const row of cached) {
+      resolved.add(row.messageId);
+      if (row.text === bodyById.get(row.messageId)) continue;
+      out.set(row.messageId, { text: row.text, provider: row.provider });
+    }
 
     const provider = getTranslationProvider();
     if (!provider.enabled || now.getTime() < pausedUntil) return out;
     // En yeniler once: uzun bir konusmanin ilk acilisinda kesilen kisim eski mesajlardir.
-    const missing = candidates.filter((m) => !out.has(m.id)).slice(-GOOGLE_TRANSLATE_MAX_ITEMS);
+    const missing = candidates.filter((m) => !resolved.has(m.id)).slice(-GOOGLE_TRANSLATE_MAX_ITEMS);
     if (missing.length === 0) return out;
 
     const month = monthKey(now);
