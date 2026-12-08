@@ -66,14 +66,15 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
   const calls: { texts: string[]; target: string }[] = [];
   let fail: Error | null = null;
 
+  const ENGLISH = new Set(["where is the entrance"]);
   const provider = {
     id: "fake",
     enabled: true,
     async translate(texts: string[], target: string) {
       calls.push({ texts, target });
       if (fail) throw fail;
-      // Dil "algilama": Turkce kelime/harf varsa tr, yoksa en.
-      return texts.map((t) => ({ text: `[${target}] ${t}`, detectedLang: /[ğışİ]|\b(kapi|kapinin|solunda|valizim|nerede|bekliyorum)\b/i.test(t) ? "tr" : "en" }));
+      // Dil "algilama": yalniz bilinen Ingilizce cumleler en, gerisi (testlerin cogu) tr.
+      return texts.map((t) => ({ text: `[${target}] ${t}`, detectedLang: ENGLISH.has(t) ? "en" : "tr" }));
     },
   };
 
@@ -276,6 +277,7 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
 
   it("ceviri: esnafa Turkce mesaj saglayiciya gitmez (uygulama dili ne olursa olsun)", async () => {
     const id = await booking();
+    await flush(); // onceki testin geciken bildirim cevirisi sayilmasin
     calls.length = 0;
     await svc.send(actor("guestA"), id, "valizim nerede", { lang: "en" });
     await flush();
@@ -292,6 +294,7 @@ describe.skipIf(!run)("rezervasyon mesajlasmasi (gercek DB)", () => {
   it("ceviri: (mesaj, dil) basina bir kez; esnafa Turkceye, misafire kendi diline", async () => {
     const id = await booking();
     // Turkce uygulamayla Ingilizce yazan misafir: uygulama diline guvenilmez, esnafa cevrilir.
+    await flush(); // onceki testin geciken bildirim cevirisi sayilmasin
     calls.length = 0;
     await svc.send(actor("guestA"), id, "where is the entrance", { lang: "tr" });
     await flush();

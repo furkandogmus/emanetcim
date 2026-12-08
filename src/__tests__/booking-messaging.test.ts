@@ -198,6 +198,15 @@ describe("esnaf tarafi Turkce ve yerel dil kontrolu", () => {
     });
   });
 
+  it("saglayici metni aynen dondururse (ok, kod, emoji) 'cevrildi' gosterilmez", async () => {
+    __setTranslationProviderForTests({ id: "fake", enabled: true, translate: vi.fn(async () => [{ text: "m4", detectedLang: "en" }]) });
+    const out = await new BookingMessageTranslationService().translationsFor(
+      [{ id: "m7", body: "m4", sourceLang: "tr", sourceLangDetected: false }],
+      "tr",
+    );
+    expect(out.size).toBe(0);
+  });
+
   it("Turkce mesaj Ingilizce okuyan misafire yine cevrilir", async () => {
     const translate = vi.fn(async () => [{ text: "Can I pick up my bag at 6?", detectedLang: "tr" }]);
     __setTranslationProviderForTests({ id: "fake", enabled: true, translate });

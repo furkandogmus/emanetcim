@@ -163,6 +163,8 @@ export class BookingMessageTranslationService {
       const detected = results[i].detectedLang;
       // Algilanan dil hedefle ayniysa "cevrildi" gosterilmez (satir yine de maliyet icin kalir).
       if (detected && sameLanguage(detected, targetLang)) return;
+      // Dilden bagimsiz metin ("ok", "m4", emoji) aynen doner: "cevrildi" gosterilmez.
+      if (results[i].text === m.body) return;
       out.set(m.id, { text: results[i].text, provider: provider.id });
     });
     return out;
