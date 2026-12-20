@@ -28,13 +28,14 @@ function log_error() { log "ERROR $*"; }
 
 function print_usage() {
   echo
-  echo "Kullanim: $SCRIPT_NAME --bucket <ad> [SECENEKLER]"
+  echo "Kullanim: $SCRIPT_NAME (--bucket <ad> | --local-only) [SECENEKLER]"
   echo
   echo "backup.sh ile pg_dump alir, dosyayi s3://<bucket>/<prefix>/ altina kopyalar,"
   echo "yerelde <keep-days> gunden eski dump'lari siler."
   echo
   echo "Secenekler:"
-  echo -e "  --bucket\tS3 bucket adi. ZORUNLU."
+  echo -e "  --bucket\tS3 bucket adi. --local-only yoksa ZORUNLU."
+  echo -e "  --local-only\tS3'e kopyalama; dump yalniz sunucu diskinde kalir."
   echo -e "  --prefix\tS3 oneki. Varsayilan: $DEFAULT_PREFIX"
   echo -e "  --app-dir\tdocker-compose.yml dizini. Varsayilan: $DEFAULT_APP_DIR"
   echo -e "  --keep-days\tYerel saklama (gun). Varsayilan: $DEFAULT_KEEP_DAYS"
@@ -69,15 +70,30 @@ function read_setting() {
   fi
 }
 
+function finish() {
+  local -r app_dir="$1" backup_dir="$2" keep_days="$3" note="$4"
+
+  # Kalp atisi: gelmezse /api/health/jobs `backup-heartbeat` isini stale gosterir.
+  if ! "$app_dir/scripts/call-internal-job.sh" --job backup-heartbeat --method POST --app-dir "$app_dir"; then
+    log_warn "yedek alindi ama kalp atisi yazilamadi ($note)"
+  fi
+
+  local removed
+  removed=$(find "$backup_dir" -name 'emanetci_*.dump' -mtime +"$keep_days" -print -delete | wc -l | tr -d ' ')
+  log_info "tamam ($note). yerelde $keep_days gunden eski $removed dump silindi."
+}
+
 function main() {
   local bucket=""
   local prefix="$DEFAULT_PREFIX"
   local app_dir="$DEFAULT_APP_DIR"
   local keep_days="$DEFAULT_KEEP_DAYS"
+  local local_only="false"
 
   while [ $# -gt 0 ]; do
     case "$1" in
       --bucket)    bucket="$2"; shift ;;
+      --local-only) local_only="true" ;;
       --prefix)    prefix="$2"; shift ;;
       --app-dir)   app_dir="$2"; shift ;;
       --keep-days) keep_days="$2"; shift ;;
@@ -87,8 +103,10 @@ function main() {
     shift
   done
 
-  assert_not_empty "--bucket" "$bucket"
-  assert_is_installed "aws"
+  if [ "$local_only" != "true" ]; then
+    assert_not_empty "--bucket" "$bucket"
+    assert_is_installed "aws"
+  fi
   assert_is_installed "docker"
 
   local -r backup_dir="$app_dir/backups"
@@ -100,6 +118,11 @@ function main() {
   local latest
   latest=$(ls -t "$backup_dir"/emanetci_*.dump 2>/dev/null | head -1)
   assert_not_empty "son dump" "$latest"
+
+  if [ "$local_only" = "true" ]; then
+    finish "$app_dir" "$backup_dir" "$keep_days" "local-only"
+    return
+  fi
 
   local recipient upload="$latest" encrypted="false"
   recipient=$(read_setting BACKUP_AGE_RECIPIENT "$app_dir")
@@ -127,14 +150,7 @@ function main() {
   # Sifreli kopya yalniz yukleme icindi; yerelde duz dump kalir (restore.sh onu okur).
   if [ "$upload" != "$latest" ]; then rm -f "$upload"; fi
 
-  # Kalp atisi: gelmezse /api/health/jobs `backup-heartbeat` isini stale gosterir.
-  if ! "$app_dir/scripts/call-internal-job.sh" --job backup-heartbeat --method POST --app-dir "$app_dir"; then
-    log_warn "yedek yuklendi ama kalp atisi yazilamadi (encrypted=$encrypted)"
-  fi
-
-  local removed
-  removed=$(find "$backup_dir" -name 'emanetci_*.dump' -mtime +"$keep_days" -print -delete | wc -l | tr -d ' ')
-  log_info "tamam. yerelde $keep_days gunden eski $removed dump silindi."
+  finish "$app_dir" "$backup_dir" "$keep_days" "encrypted=$encrypted"
 }
 
 main "$@"
