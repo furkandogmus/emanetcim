@@ -475,7 +475,7 @@ jobs:
   # bile gecmezse deploy (ve `latest` terfisi) hic baslamaz.
   # ---------------------------------------------------------------------------
   deploy:
-    name: Deploy (AWS SSM, OIDC — statik key yok)
+    name: Deploy (SSH, Hetzner)
     needs: [verify, checks, e2e, image]
     if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -487,55 +487,48 @@ jobs:
       cancel-in-progress: false
     environment: production
     permissions:
-      id-token: write
       contents: read
       # Yalnizca `latest` terfisi icin (asagida).
       packages: write
+    env:
+      DEPLOY_TARGET: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+      APP_DIR: /opt/emanetci
 
     steps:
       - name: Checkout (docker-compose.yml icin)
         uses: actions/checkout@v4
 
-      - name: AWS kimligi (GitHub OIDC)
-        # SHA'ya sabitlendi (2026-09-10): AWS'e rol ustlenen bu adim en
-        # imtiyazli uc uye -- tasinabilir `@v4` etiketi buradaki tehdit
-        # modelinde en riskli olani.
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+      # Sunucu anahtari `vars.DEPLOY_KNOWN_HOSTS`ten gelir; ilk baglantida
+      # sorgusuz kabul (TOFU) yok.
+      - name: SSH anahtari
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -e
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          {
+            echo "Host *"
+            echo "  IdentityFile ~/.ssh/deploy"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+            echo "  BatchMode yes"
+          } > ~/.ssh/config
 
-      - name: Deploy config'i ve public/ dosyalarini S3'e yukle
+      - name: Deploy config'i ve public/ dosyalarini sunucuya kopyala
         # nginx `public/` dizinini sunucudaki /opt/emanetci/public'ten servis eder
         # (try_files $uri @next); imajin icindeki kopya DEGIL. Senkronlanmazsa
         # sw.js/manifest/ikonlar eski kalir (2026-08-23: eski service worker canlida kaldi).
         run: |
-          aws s3 cp docker-compose.yml "s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/docker-compose.yml"
-          # `sync` s3:ListBucket ister; github-deploy rolunde yalnizca PutObject var.
-          # `cp --recursive` listeleme yapmaz. Sunucu tarafi `sync --delete` ile aynalar.
-          aws s3 cp public/ "s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/public/" --recursive --only-show-errors
-          # Sirlar Parameter Store'da; sunucu docker-compose.env'i bunlarla uretiyor.
-          # Kutudaki git kopyasinin tazeligine guvenmiyoruz -- deploy yolu S3.
-          aws s3 cp ops/secrets.manifest "s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/secrets.manifest"
-          # scripts/ dizininin TAMAMI gidiyor -- yalnizca secrets-render.sh degil.
-          #
-          # NEDEN: 2026-08-29'da sekiz cron isi kurulunca hepsi dustu, cunku
-          # sunucudaki call-internal-job.sh hala Hetzner donemindeki
-          # /root/emanetci yolunu ariyordu. Duzeltme repoda AYLARDIR vardi ama
-          # deploy scripts/ dizinini hic gondermiyordu: repodaki script ile
-          # sunucudaki script ayri yasiyordu ve bunu kimse gormuyordu.
-          aws s3 cp scripts/ "s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/scripts/" \
-            --recursive --exclude "*.js" --exclude "*.mjs" --only-show-errors
-          # nginx/conf.d de gidiyor -- scripts/ ile AYNI sebep, ayni sinif hata.
-          #
-          # NEDEN: docker-compose.yml bu uc dosyayi sunucudaki
-          # /opt/emanetci/nginx/conf.d/'den bind-mount ediyor (docker-compose.yml
-          # 157-159), imajin icinden DEGIL. Ama deploy onlari hic gondermiyordu:
-          # repodaki nginx konfigi ile sunucudaki ayri yasiyordu ve bunu hicbir
-          # sey gostermiyordu. scripts/ icin ayni delik 2026-08-29'da sekiz cron
-          # isini birden dusurmustu; bu, onun nginx'teki ikizi.
-          aws s3 cp nginx/conf.d/ "s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/nginx/conf.d/" \
-            --recursive --only-show-errors
+          set -e
+          rsync -a docker-compose.yml "$DEPLOY_TARGET:$APP_DIR/docker-compose.yml"
+          rsync -a ops/secrets.manifest "$DEPLOY_TARGET:$APP_DIR/secrets.manifest"
+          rsync -a --delete public/ "$DEPLOY_TARGET:$APP_DIR/public/"
+          rsync -a --exclude '*.js' --exclude '*.mjs' scripts/ "$DEPLOY_TARGET:$APP_DIR/scripts/"
+          rsync -a nginx/conf.d/ "$DEPLOY_TARGET:$APP_DIR/nginx/conf.d/"
 
       # `latest`, dogrulanmis imajin digest'ine burada tasinir: deploy-production
       # sirasinda oldugu icin terfi sirasi deploy sirasiyla ayni. Yalnizca
@@ -565,49 +558,21 @@ jobs:
       # Basarisizsa `set -e` komutu orada keser: eski web konteyneri ayakta kalir.
       # Not: `latest` bu noktada yeni imaji gosteriyor; duzeltme ileri yonde yapilir
       # (ops/README.md § Deploy, "Migrasyon").
-      - name: SSM Run Command ile deploy et
+      - name: SSH ile deploy et
         run: |
           set -e
-          COMMAND_ID=$(aws ssm send-command \
-            --document-name "AWS-RunShellScript" \
-            --targets "Key=tag:Project,Values=bagajpark-aws-test" \
-            --comment "GitHub Actions deploy — ${{ github.sha }}" \
-            --parameters commands='[
-              "set -e",
-              "aws s3 cp s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/docker-compose.yml /opt/emanetci/docker-compose.yml",
-              "aws s3 sync s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/public/ /opt/emanetci/public/ --delete --only-show-errors",
-              "aws s3 sync s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/scripts/ /opt/emanetci/scripts/ --only-show-errors",
-              "aws s3 sync s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/nginx/conf.d/ /opt/emanetci/nginx/conf.d/ --only-show-errors",
-              "aws s3 cp s3://${{ vars.AWS_DEPLOY_BUCKET }}/deploy-config/secrets.manifest /opt/emanetci/secrets.manifest",
-              "chmod +x /opt/emanetci/scripts/*.sh",
-              "chown -R ec2-user:ec2-user /opt/emanetci/scripts",
-              "cd /opt/emanetci",
-              "bash scripts/secrets-render.sh --prefix ${{ vars.SSM_APP_PARAMETER_PREFIX }} --out /opt/emanetci/docker-compose.env --manifest /opt/emanetci/secrets.manifest",
-              "docker rm -f $(docker ps -aq --filter name=_emanetci-) 2>/dev/null || true",
-              "docker compose --env-file docker-compose.env pull web --quiet",
-              "bash scripts/migrate.sh --app-dir /opt/emanetci --apply",
-              "docker compose --env-file docker-compose.env up -d --no-build",
-              "docker compose --env-file docker-compose.env exec -T nginx nginx -t",
-              "docker compose --env-file docker-compose.env restart nginx",
-              "docker image prune -f"
-            ]' \
-            --query "Command.CommandId" --output text)
-          echo "Command ID: $COMMAND_ID"
-
-          for i in $(seq 1 60); do
-            sleep 5
-            STATUS=$(aws ssm list-command-invocations --command-id "$COMMAND_ID" --details \
-              --query "CommandInvocations[0].Status" --output text 2>/dev/null || echo "Pending")
-            echo "[$i/60] Status: $STATUS"
-            if [ "$STATUS" = "Success" ]; then
-              echo "✅ Deploy tamamlandı: $(date)"
-              exit 0
-            elif [ "$STATUS" = "Failed" ] || [ "$STATUS" = "Cancelled" ] || [ "$STATUS" = "TimedOut" ]; then
-              echo "❌ Deploy başarısız: $STATUS"
-              aws ssm list-command-invocations --command-id "$COMMAND_ID" --details \
-                --query "CommandInvocations[0].CommandPlugins[0].Output" --output text
-              exit 1
-            fi
-          done
-          echo "❌ Timeout: komut 300s içinde tamamlanmadı"
-          exit 1
+          # Komutlar arguman olarak gider, stdin'den DEGIL: `docker compose run -T`
+          # stdin'i okur ve betigin geri kalanini yutar (kalan adimlar sessizce atlanir).
+          ssh "$DEPLOY_TARGET" '
+          set -e
+          cd /opt/emanetci
+          chmod +x scripts/*.sh
+          bash scripts/env-check.sh --env-file docker-compose.env --manifest secrets.manifest
+          docker compose --env-file docker-compose.env pull web --quiet
+          bash scripts/migrate.sh --app-dir /opt/emanetci --apply
+          docker compose --env-file docker-compose.env up -d --no-build
+          docker compose --env-file docker-compose.env exec -T nginx nginx -t
+          docker compose --env-file docker-compose.env restart nginx
+          docker image prune -f
+          '
+          echo "Deploy tamamlandi: $(date -u)"
