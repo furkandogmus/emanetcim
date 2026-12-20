@@ -1,5 +1,9 @@
 # ops/ — canlı sunucunun işletimi
 
+> **2026-12-20:** canlı sunucu Hetzner'e taşınıyor. Deploy, sırlar, medya ve yedek için güncel
+> anlatım [`infra/hetzner/README.md`](../infra/hetzner/README.md); bu dosyada AWS'ye (SSM, S3, EC2
+> rolü) dayanan bölümler AWS dönemini anlatır.
+
 Canlı sunucu: AWS EC2, `eu-central-1`, kullanıcı `ec2-user`, SSH portu `2222`, uygulama
 dizini `/opt/emanetci`. Hesap, Terraform, kurulum ve taşıma geçmişi: [`infra/aws/README.md`](../infra/aws/README.md).
 Yerel Docker kullanımı:

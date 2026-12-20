@@ -94,9 +94,9 @@ Tavan sayısını yükselten bir PR, sorunu çözmüyor, saklıyor.
   doğrulamanın her parçasına `needs` ile bağlı ve `latest`i doğrulanmış imaja o
   taşır, yani kırmızı commit üretime çıkamaz. Actions kotası bitince job'lar 0 adımda düşer
   ve hiç log bırakmaz (repo özelken; artık herkese açık); o tabloyu kodda aramayın, belgede yazıyor.
-- Prod: AWS EC2 (2026-08-23'te Hetzner'den taşındı; taşımalar `infra/aws/README.md` § Hesap taşımaları).
-  `main` push → doğrulama ∥ GHCR imajı → `latest` terfisi + SSM ile deploy. Altyapı kodu `infra/aws`.
-  Sunucudaki sır dosyası `/opt/emanetci/docker-compose.env` (SSM'den üretilir); `.env` yoktur.
+- Prod: Hetzner Cloud (2026-12-20'de AWS'den taşındı; `infra/hetzner/README.md`. AWS dönemi `infra/aws`).
+  `main` push → doğrulama ∥ GHCR imajı → `latest` terfisi + SSH ile deploy.
+  Sunucudaki sır dosyası `/opt/emanetci/docker-compose.env` (tek kaynak, deploy dokunmaz); `.env` yoktur.
 
 ## Yapma
 
