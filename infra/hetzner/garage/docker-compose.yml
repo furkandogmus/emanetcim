@@ -1,0 +1,29 @@
+# Garage: sunucudaki S3 uyumlu depo (medya). /opt/garage altinda calisir.
+# Uygulama compose'unun agina katilir ki nginx `garage` adini cozebilsin.
+name: garage
+services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ./meta:/var/lib/garage/meta
+      - ./data:/var/lib/garage/data
+    networks:
+      emanetci_default:
+        aliases: [garage]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+networks:
+  emanetci_default:
+    external: true
